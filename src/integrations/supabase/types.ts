@@ -1482,9 +1482,25 @@ export type Database = {
     }
     Functions: {
       accept_team_invite: { Args: { _code: string }; Returns: string }
+      can_see_user: { Args: { _other: string }; Returns: boolean }
       check_team_role: {
         Args: { _required_roles: string[]; _team_id: string; _user_id: string }
         Returns: boolean
+      }
+      claim_qr_login_session: {
+        Args: { _token: string }
+        Returns: {
+          access_token: string
+          refresh_token: string
+          status: string
+        }[]
+      }
+      find_user_by_handle: {
+        Args: { _handle: string }
+        Returns: {
+          id: string
+          username: string
+        }[]
       }
       get_or_create_team_invite: { Args: { _team_id: string }; Returns: string }
       get_team_invite_preview: {

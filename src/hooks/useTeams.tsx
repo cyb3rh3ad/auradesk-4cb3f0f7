@@ -135,28 +135,9 @@ export const useTeams = () => {
 
   const addMember = async (teamId: string, usernameOrEmail: string) => {
     try {
-      // Try to find user by username first, then by email
-      let profile = null;
-      
-      // Try username first
-      const { data: byUsername } = await supabase
-        .from('profiles')
-        .select('id, username, email')
-        .eq('username', usernameOrEmail)
-        .maybeSingle();
-      
-      if (byUsername) {
-        profile = byUsername;
-      } else {
-        // Try email
-        const { data: byEmail } = await supabase
-          .from('profiles')
-          .select('id, username, email')
-          .eq('email', usernameOrEmail)
-          .maybeSingle();
-        
-        profile = byEmail;
-      }
+      // Exact username or email lookup; profiles of strangers are not readable directly.
+      const { data: found } = await supabase.rpc('find_user_by_handle', { _handle: usernameOrEmail });
+      const profile = found?.[0] ?? null;
 
       if (!profile) {
         toast({
@@ -196,7 +177,7 @@ export const useTeams = () => {
 
       toast({
         title: 'Success',
-        description: `${profile.username || profile.email} added to the team`,
+        description: `${profile.username || usernameOrEmail} added to the team`,
       });
 
       fetchTeams();

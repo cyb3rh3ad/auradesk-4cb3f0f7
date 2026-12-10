@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,20 +15,21 @@ export function QRLoginDisplay({ onLoginSuccess }: QRLoginDisplayProps) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<'generating' | 'ready' | 'approved' | 'expired'>('generating');
   const [timeLeft, setTimeLeft] = useState(300); // 5 minutes
-  const channelRef = useRef<any>(null);
 
   const generateQR = async () => {
     setStatus('generating');
     try {
-      const { data, error } = await supabase
+      // The secret is made here and never read back: the session table is not readable from the browser.
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      const id = crypto.randomUUID();
+      const { error } = await supabase
         .from('qr_login_sessions')
-        .insert({ status: 'pending' })
-        .select()
-        .single();
+        .insert({ id, token, status: 'pending' });
 
       if (error) throw error;
-      setQrToken(data.token);
-      setSessionId(data.id);
+      setQrToken(token);
+      setSessionId(id);
       setStatus('ready');
       setTimeLeft(300);
     } catch (e) {
@@ -56,58 +57,56 @@ export function QRLoginDisplay({ onLoginSuccess }: QRLoginDisplayProps) {
     return () => clearInterval(interval);
   }, [status]);
 
-  // Realtime subscription for approval
+  // Poll for approval. The login details can be collected once, only with this QR's secret.
   useEffect(() => {
-    if (!sessionId || status === 'approved' || status === 'expired') return;
+    if (!qrToken || status !== 'ready') return;
+    let stopped = false;
 
-    channelRef.current = supabase
-      .channel(`qr-login-${sessionId}`)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'qr_login_sessions',
-        filter: `id=eq.${sessionId}`,
-      }, async (payload: any) => {
-        if (payload.new.status === 'approved') {
-          setStatus('approved');
-          // The access_token field contains the magic link action URL
-          const actionLink = payload.new.access_token;
-          const hashedToken = payload.new.refresh_token;
-          
-          if (hashedToken) {
-            try {
-              // Verify the OTP token hash to establish a session
-              const { error } = await supabase.auth.verifyOtp({
-                token_hash: hashedToken,
-                type: 'magiclink',
-              });
-              if (!error) {
-                // Flag QR login so MFA is bypassed — the phone scan IS the 2FA
-                sessionStorage.setItem('qr_login_bypass_mfa', 'true');
-                setTimeout(onLoginSuccess, 1500);
-              } else {
-                console.error('OTP verify error:', error);
-                // Fallback: try navigating to the action link
-                if (actionLink) {
-                  window.location.href = actionLink;
-                }
-              }
-            } catch (e) {
-              console.error('Session transfer error:', e);
-            }
-          } else if (actionLink) {
-            window.location.href = actionLink;
+    const check = async () => {
+      const { data, error } = await supabase.rpc('claim_qr_login_session', { _token: qrToken });
+      if (stopped || error) return;
+      const row = data?.[0];
+      if (!row) return;
+
+      if (row.status === 'expired') {
+        setStatus('expired');
+        return;
+      }
+      if (row.status !== 'approved') return;
+
+      stopped = true;
+      setStatus('approved');
+      const actionLink = row.access_token;
+      const hashedToken = row.refresh_token;
+
+      if (hashedToken) {
+        try {
+          const { error: otpError } = await supabase.auth.verifyOtp({
+            token_hash: hashedToken,
+            type: 'magiclink',
+          });
+          if (!otpError) {
+            // Flag QR login so MFA is bypassed — the phone scan IS the 2FA
+            sessionStorage.setItem('qr_login_bypass_mfa', 'true');
+            setTimeout(onLoginSuccess, 1500);
+          } else {
+            console.error('OTP verify error:', otpError);
+            if (actionLink) window.location.href = actionLink;
           }
+        } catch (e) {
+          console.error('Session transfer error:', e);
         }
-      })
-      .subscribe();
-
-    return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
+      } else if (actionLink) {
+        window.location.href = actionLink;
       }
     };
-  }, [sessionId, status, onLoginSuccess]);
+
+    const interval = setInterval(check, 2000);
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+    };
+  }, [qrToken, status, onLoginSuccess]);
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 

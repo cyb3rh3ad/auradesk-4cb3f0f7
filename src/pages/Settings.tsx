@@ -227,11 +227,8 @@ const Settings = () => {
     setLoading(true);
 
     // Search for user
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('username', newNicknameUser)
-      .single();
+    const { data: found } = await supabase.rpc('find_user_by_handle', { _handle: newNicknameUser });
+    const profiles = found?.[0] ?? null;
 
     if (!profiles) {
       toast({
