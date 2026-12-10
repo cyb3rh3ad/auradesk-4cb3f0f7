@@ -50,6 +50,20 @@
       "when": 1796935166715,
       "tag": "0006_chat_files_members_only",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796935208891,
+      "tag": "0007_faster_access_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796935228530,
+      "tag": "0008_remove_duplicate_signup_trigger",
+      "breakpoints": true
     }
   ]
 }

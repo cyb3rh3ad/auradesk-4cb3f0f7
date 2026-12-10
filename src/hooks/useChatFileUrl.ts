@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { chatFilePath, resolveChatFileUrl } from '@/lib/chatFiles';
+import { chatFilePath } from '@/lib/chatFilePath';
+import { resolveChatFileUrl } from '@/lib/chatFiles';
 
 /** Openable link for a chat file; null while it loads or when the person may not see it. */
 export function useChatFileUrl(url: string): string | null {

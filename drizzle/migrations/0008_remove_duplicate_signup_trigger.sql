@@ -1,0 +1,1 @@
+DROP TRIGGER IF EXISTS on_user_created_init_subscription ON auth.users;

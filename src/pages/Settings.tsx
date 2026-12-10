@@ -131,13 +131,19 @@ const Settings = () => {
   };
 
   const loadNicknames = async () => {
+    // Nicknames and the people they belong to are fetched separately; there is no direct link between the two tables.
     const { data } = await supabase
       .from('nicknames')
-      .select('*, profiles!nicknames_target_user_id_fkey(username, full_name)')
+      .select('*')
       .eq('user_id', user?.id);
 
     if (data) {
-      setNicknames(data);
+      const ids = data.map((n) => n.target_user_id);
+      const { data: people } = ids.length > 0
+        ? await supabase.from('profiles').select('id, username, full_name').in('id', ids)
+        : { data: [] };
+      const byId = new Map((people || []).map((p) => [p.id, p]));
+      setNicknames(data.map((n) => ({ ...n, profiles: byId.get(n.target_user_id) || null })));
     }
   };
 

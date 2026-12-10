@@ -148,7 +148,7 @@ export const useChatActions = () => {
         .select('nickname')
         .eq('user_id', user.id)
         .eq('target_user_id', targetUserId)
-        .single();
+        .maybeSingle();
 
       return data?.nickname || null;
     } catch {
@@ -164,7 +164,7 @@ export const useChatActions = () => {
         .select('id')
         .eq('user_id', user.id)
         .eq('blocked_user_id', targetUserId)
-        .single();
+        .maybeSingle();
 
       return !!data;
     } catch {

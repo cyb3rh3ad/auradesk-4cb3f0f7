@@ -1,20 +1,10 @@
 // Chat files are private: messages store the file's address, and the app swaps it for a
 // short-lived link that only members of the chat can get.
 import { supabase } from '@/integrations/supabase/client';
+import { chatFilePath } from '@/lib/chatFilePath';
 
 const BUCKET = 'chat-files';
 const LINK_SECONDS = 3600;
-
-/** The stored file path when `url` points at a chat file, otherwise null. */
-export function chatFilePath(url: string): string | null {
-  const match = url.match(/\/storage\/v1\/object\/(?:public\/|sign\/|authenticated\/)?chat-files\/([^?#]+)/);
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-}
 
 const cache = new Map<string, { url: string; expires: number }>();
 
