@@ -64,6 +64,13 @@
       "when": 1796935228530,
       "tag": "0008_remove_duplicate_signup_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796935640317,
+      "tag": "0009_trim_live_updates_list",
+      "breakpoints": true
     }
   ]
 }

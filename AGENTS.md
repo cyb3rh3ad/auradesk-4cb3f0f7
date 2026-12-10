@@ -10,8 +10,26 @@
 - Chat uploads must use the path `<conversation>/<user id>/<file>`. Why: the upload rule checks the second folder against the uploader.
 
 ## Calls
+- Team calls start with `startTeamCall` in `CallContext` (call key `team:<team id>`, room `team-call-<id>`); there is no separate team ringing. Why: the old per-team channels dropped invitations.
 - Every call (chat, team, voice channel, meeting) renders `HybridCallRoom` → `LiveKitCallRoom`; never add another media stack. Why: the old peer-to-peer and Daily paths were the source of failed calls.
 - Ringing uses one realtime channel per person (`callUserTopic`) with signals sent by `httpSend`; rules and timings live in `src/lib/callSignals.ts`. Why: per-conversation channels missed new conversations and device-clock checks dropped invitations.
 - The call room must stay mounted while a call is active (hide it, don't unmount), and only a hang-up ends a call; a dropped connection rejoins. Why: unmounting disconnects and used to end the call for both people.
 - `livekit-token` only issues tokens for room names `call-|team-call-|voice-|meeting-<uuid>` after checking membership as the caller. Why: otherwise anyone signed in could join any call.
 - Tests run with `bunx vitest run`; vitest is pinned to v3 because v4+ needs a newer Vite.
+
+## Plans, limits and payments
+- Plans, promo codes and the AI and storage counters are written only by edge functions with the service role; browsers have read access at most. Why: people could give themselves paid plans.
+- Limit, promo and return-address rules live in `supabase/functions/_shared/rules.ts`, a pure file tested from `src/test/rules.test.ts`. Why: one tested source for the backend.
+- Every edge function that calls an AI model runs `countAiUse` from `_shared/aiQuota.ts` right after sign-in is verified. Why: the weekly limit is enforced on the backend only.
+- Edge functions verify the caller with `auth.getUser(token)`; never decode the token by hand. Why: an unverified token let anyone pose as a paying customer.
+- Addresses handed to Stripe come from `appReturnUrl` (hash routes, published site as fallback). Why: plain paths land on the front page.
+- `send-push-notification` only notifies people the caller passes `can_see_user` for. Why: it was an open phishing tool.
+
+## Chat
+- `chat-files` is a private bucket; messages keep the stored object address and the UI opens it through `useChatFileUrl`. Why: files in private chats were public by link.
+- Chat and channel history load in pages of `MESSAGE_PAGE_SIZE`, newest first, with "Load older messages". Why: fixed caps hid messages.
+- Scheduled messages are delivered by a `pg_cron` job that a trigger arms on insert and that unschedules itself when nothing is waiting. Why: no polling cost while idle.
+
+## Build
+- The service worker never caches backend responses. Why: stale and cross-account data.
+- Build tools (Electron, Capacitor CLI, PWA plugin) stay in devDependencies, and all `@capacitor/*` packages stay on the same major. Why: scan noise and broken phone builds.

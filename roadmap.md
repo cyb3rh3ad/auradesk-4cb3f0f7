@@ -1,32 +1,12 @@
 # Roadmap — audit fixes (approved plan 2026-12-10)
 
-## Step 1 — money leaks
-- [ ] Plans/promo codes/AI + storage counters no longer editable from the browser
-- [ ] check-subscription + initialize-owner verify sign-in
-- [ ] AI weekly limit enforced on the backend
-- [ ] translate-guide requires sign-in
-- [ ] Discount code use recorded at checkout
+Done: money leaks, forgot password, account deletion, payment return, scheduled messages, meeting links,
+notification sender, private chat files, older messages, chat list preview, team call ringing, PWA caching,
+indexes and access rules, dead call systems, package updates, duplicate signup trigger, tests.
 
-## Step 2 — user-facing
-- [ ] Forgot password + reset page
-- [ ] Delete my account
-- [ ] Payment return address + instant plan refresh
-- [ ] Scheduled messages delivered
-- [ ] Real meeting links
-- [ ] Notification sender checks caller
-- [ ] Chat files private
-- [ ] Load older messages (chats + channels)
-- [ ] Chat list preview fix
-- [ ] Team call ringing on CallContext
-- [ ] PWA stops caching backend answers
-
-## Step 3 — scale
-- [ ] Indexes + faster access rules
-- [ ] Remove dead call systems, Daily function + key
-- [ ] Package updates, build tools to devDependencies
-- [ ] Desktop webSecurity back on (needs a desktop build to test)
-- [ ] Duplicate signup trigger, extra lockfiles
-- [ ] Tests for plan/limit/promo/scheduled rules
-
-## Step 4 — verify
-- [ ] Signed-out / free / paid checks, rerun scans and call test
+## Open
+- [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
+- [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.
+- [ ] zod 3 → 4 (fixes one remaining advisory) — major version, needs its own pass over the forms.
+- [ ] Password reset link from a real email, and deleting a real account — need a real inbox / throwaway account to confirm end to end.
+- [ ] Push notification key rotation after the earlier exposure — owner's call (everyone must re-allow notifications).
