@@ -29,15 +29,11 @@ export const useFiles = (bucket: string = 'user-files') => {
     if (!user) return;
 
     try {
-      const { data, error } = await supabase
-        .from('file_storage_usage')
-        .select('total_bytes')
-        .eq('user_id', user.id)
-        .single();
+      // Measured from the real files on the backend
+      const { data, error } = await supabase.rpc('refresh_my_storage_usage');
+      if (error) throw error;
 
-      if (error && error.code !== 'PGRST116') throw error;
-
-      const usedBytes = data?.total_bytes || 0;
+      const usedBytes = Number(data) || 0;
       const usedGB = usedBytes / (1024 * 1024 * 1024);
 
       // Get user's subscription to determine limit
@@ -120,15 +116,7 @@ export const useFiles = (bucket: string = 'user-files') => {
 
       if (error) throw error;
 
-      // Update storage usage in database
       const newUsedBytes = storageUsage.usedBytes + file.size;
-      await supabase
-        .from('file_storage_usage')
-        .upsert({
-          user_id: user.id,
-          total_bytes: newUsedBytes,
-          updated_at: new Date().toISOString(),
-        });
 
       // Update local state immediately for responsive UI
       setStorageUsage(prev => ({
@@ -193,15 +181,7 @@ export const useFiles = (bucket: string = 'user-files') => {
 
       if (error) throw error;
 
-      // Update storage usage in database
       const newUsedBytes = Math.max(0, storageUsage.usedBytes - fileSize);
-      await supabase
-        .from('file_storage_usage')
-        .upsert({
-          user_id: user.id,
-          total_bytes: newUsedBytes,
-          updated_at: new Date().toISOString(),
-        });
 
       // Update local state immediately for responsive UI
       setStorageUsage(prev => ({

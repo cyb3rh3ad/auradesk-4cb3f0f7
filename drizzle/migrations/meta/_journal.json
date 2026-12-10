@@ -29,6 +29,27 @@
       "when": 1796933439505,
       "tag": "0003_deprecate_auraville_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796934800952,
+      "tag": "0004_close_plan_and_usage_leaks",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796934903186,
+      "tag": "0005_deliver_scheduled_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796935166715,
+      "tag": "0006_chat_files_members_only",
+      "breakpoints": true
     }
   ]
 }

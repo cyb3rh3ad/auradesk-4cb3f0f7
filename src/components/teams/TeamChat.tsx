@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTeamChat, TeamMessage } from '@/hooks/useTeamChat';
 import { useTypingIndicator } from '@/hooks/useTypingIndicator';
-import { useTeamCallInvitations } from '@/hooks/useTeamCallInvitations';
+import { useCall } from '@/contexts/CallContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -10,7 +10,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Send, Loader2, ArrowLeft, Users, Phone, Video } from 'lucide-react';
 import { format, isToday, isYesterday } from 'date-fns';
 import { Team } from '@/hooks/useTeams';
-import { TeamCallDialog } from './TeamCallDialog';
 
 interface TeamChatProps {
   team: Team;
@@ -21,18 +20,10 @@ export const TeamChat = ({ team, onBack }: TeamChatProps) => {
   const { user } = useAuth();
   const { messages, loading, sendMessage, conversationId } = useTeamChat(team.id);
   const { typingUsers, sendTypingEvent, stopTyping } = useTypingIndicator(conversationId);
-  const { sendTeamCallInvitation } = useTeamCallInvitations();
+  const { startTeamCall } = useCall();
   const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [callDialogOpen, setCallDialogOpen] = useState(false);
-  const [callIsVideo, setCallIsVideo] = useState(false);
-
-  const handleStartCall = async (isVideo: boolean) => {
-    setCallIsVideo(isVideo);
-    setCallDialogOpen(true);
-    // Send invitation to all team members
-    await sendTeamCallInvitation(team.id, team.name, isVideo);
-  };
+  const handleStartCall = (isVideo: boolean) => startTeamCall(team.id, team.name, isVideo);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -221,14 +212,6 @@ export const TeamChat = ({ team, onBack }: TeamChatProps) => {
         </div>
       </form>
 
-      {/* Team Call Dialog */}
-      <TeamCallDialog
-        team={team}
-        isVideo={callIsVideo}
-        open={callDialogOpen}
-        onClose={() => setCallDialogOpen(false)}
-        isHost={true}
-      />
     </div>
   );
 };

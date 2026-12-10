@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -369,6 +370,10 @@ const Auth = () => {
                     />
                   </div>
                   
+                  <div className="flex justify-end -mt-2">
+                    <ForgotPasswordDialog defaultEmail={loginEmail} />
+                  </div>
+
                   <div className="flex items-center space-x-2">
                     <Checkbox
                       id="remember"

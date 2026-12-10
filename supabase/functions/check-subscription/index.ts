@@ -12,24 +12,6 @@ const logStep = (step: string, details?: any) => {
   console.log(`[CHECK-SUBSCRIPTION] ${step}${detailsStr}`);
 };
 
-const decodeJwt = (authHeader: string): { id?: string; email?: string } => {
-  const token = authHeader.replace("Bearer ", "").trim();
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    throw new Error("Invalid JWT format");
-  }
-
-  // Convert URL-safe base64 to standard base64
-  let payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-  while (payload.length % 4 !== 0) {
-    payload += "=";
-  }
-
-  const decoded = atob(payload);
-  const data = JSON.parse(decoded);
-  return { id: data.sub as string | undefined, email: data.email as string | undefined };
-};
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -50,24 +32,20 @@ serve(async (req) => {
     if (!authHeader) throw new Error("No authorization header provided");
     logStep("Authorization header found");
 
-    let userId: string | undefined;
-    let email: string | undefined;
-
-    try {
-      const decoded = decodeJwt(authHeader);
-      userId = decoded.id;
-      email = decoded.email;
-      logStep("JWT decoded", { userId, emailPresent: !!email });
-    } catch (e) {
-      logStep("JWT decode failed", { error: e instanceof Error ? e.message : String(e) });
-      throw new Error("Authentication error: Auth session missing!");
+    const authClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
+    });
+    const { data: verified, error: verifyError } = await authClient.auth.getUser(
+      authHeader.replace("Bearer ", "").trim(),
+    );
+    if (verifyError || !verified?.user?.email) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401,
+      });
     }
-
-    if (!userId || !email) {
-      throw new Error("Authentication error: Auth session missing!");
-    }
-
-    const user = { id: userId, email };
+    const user = { id: verified.user.id, email: verified.user.email };
     logStep("User authenticated", { userId: user.id, email: user.email });
 
     const supabaseClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -199,6 +177,24 @@ serve(async (req) => {
         });
       }
       
+      // A plan granted without Stripe (100% promo code) stays as it is
+      const { data: granted } = await supabaseClient
+        .from('user_subscriptions')
+        .select('plan, stripe_subscription_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (granted && granted.plan !== 'free' && !granted.stripe_subscription_id) {
+        return new Response(JSON.stringify({
+          subscribed: false,
+          plan: granted.plan,
+          product_id: null,
+          subscription_end: null
+        }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+
       // Update database to free plan
       await supabaseClient
         .from('user_subscriptions')

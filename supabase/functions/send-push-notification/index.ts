@@ -359,7 +359,45 @@ serve(async (req) => {
     const payload: PushPayload = await req.json();
     const { userId, userIds, title, body, data, type } = payload;
 
-    const targetUserIds = userIds || (userId ? [userId] : []);
+    // Only signed-in people may send, and only to people they can already reach.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const bearer = authHeader.replace("Bearer ", "").trim();
+    const requested: string[] = (Array.isArray(userIds) ? userIds : userId ? [userId] : [])
+      .filter((id) => typeof id === "string")
+      .slice(0, 100);
+    if (typeof title !== "string" || typeof body !== "string" || title.length > 200 || body.length > 500) {
+      return new Response(
+        JSON.stringify({ error: "Invalid notification" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    let targetUserIds: string[] = requested;
+    if (bearer !== supabaseServiceKey) {
+      const callerClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+        global: { headers: { Authorization: authHeader } },
+        auth: { persistSession: false },
+      });
+      const { data: caller, error: callerError } = bearer
+        ? await callerClient.auth.getUser(bearer)
+        : { data: null, error: new Error("missing") };
+      if (callerError || !caller?.user) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const checks = await Promise.all(
+        requested
+          .filter((id) => id !== caller.user.id)
+          .map(async (id) => {
+            const { data: ok } = await callerClient.rpc("can_see_user", { _other: id });
+            return ok === true ? id : null;
+          }),
+      );
+      targetUserIds = checks.filter((id): id is string => id !== null);
+    }
+
     if (targetUserIds.length === 0) {
       return new Response(
         JSON.stringify({ error: "No target users specified" }),

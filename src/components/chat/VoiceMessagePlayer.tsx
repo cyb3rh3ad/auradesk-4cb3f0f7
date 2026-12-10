@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Play, Pause } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
+import { useChatFileUrl } from '@/hooks/useChatFileUrl';
 
 interface VoiceMessagePlayerProps {
   url: string;
@@ -9,7 +10,8 @@ interface VoiceMessagePlayerProps {
   isOwn: boolean;
 }
 
-export const VoiceMessagePlayer = ({ url, duration, isOwn }: VoiceMessagePlayerProps) => {
+export const VoiceMessagePlayer = ({ url: storedUrl, duration, isOwn }: VoiceMessagePlayerProps) => {
+  const url = useChatFileUrl(storedUrl);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -18,6 +20,7 @@ export const VoiceMessagePlayer = ({ url, duration, isOwn }: VoiceMessagePlayerP
   const animFrameRef = useRef<number>();
 
   useEffect(() => {
+    if (!url) return;
     const audio = new Audio(url);
     audioRef.current = audio;
 

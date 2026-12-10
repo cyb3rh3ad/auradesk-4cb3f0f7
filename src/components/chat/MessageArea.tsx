@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Message } from '@/hooks/useMessages';
+import { ChatImage, ChatFileLink } from './ChatFile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTypingIndicator } from '@/hooks/useTypingIndicator';
 import { useCall } from '@/contexts/CallContext';
@@ -38,6 +39,9 @@ interface MessageAreaProps {
   isGroup?: boolean;
   conversationId: string | null;
   otherUserId?: string | null;
+  hasOlder?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => void;
 }
 
 // Detect if a message content is a file attachment
@@ -78,7 +82,7 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 };
 
-export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMessage, conversationName, isGroup, conversationId, otherUserId }: MessageAreaProps) => {
+export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMessage, conversationName, isGroup, conversationId, otherUserId, hasOlder, loadingOlder, onLoadOlder }: MessageAreaProps) => {
   const { user } = useAuth();
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
@@ -95,6 +99,8 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const prevMessageCountRef = useRef(0);
+  const lastMessageIdRef = useRef<string | null>(null);
+  const prevScrollHeightRef = useRef(0);
   const { typingUsers, sendTypingEvent, stopTyping } = useTypingIndicator(conversationId);
   const { uploading, uploadFile, maxFileSizeLabel } = useChatFileUpload(conversationId);
   const { generateReply, isGenerating } = useAIAutoReply();
@@ -147,6 +153,19 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
     const newCount = messages.length;
     prevMessageCountRef.current = newCount;
 
+    // Older messages loaded at the top: keep the reader where they were.
+    const lastId = messages[newCount - 1]?.id ?? null;
+    const lastChanged = lastId !== lastMessageIdRef.current;
+    lastMessageIdRef.current = lastId;
+    if (prevCount > 0 && !lastChanged) {
+      const el = getScrollContainer();
+      if (el && newCount > prevCount) {
+        const before = prevScrollHeightRef.current;
+        requestAnimationFrame(() => { el.scrollTop += el.scrollHeight - before; });
+      }
+      return;
+    }
+
     if (newCount > prevCount && prevCount > 0) {
       const lastMsg = messages[newCount - 1];
       if (lastMsg?.sender_id === user?.id) {
@@ -168,7 +187,7 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
         }
       });
     }
-  }, [messages, scrollToBottom, isNearBottom, user?.id]);
+  }, [messages, scrollToBottom, isNearBottom, user?.id, getScrollContainer]);
 
   // Scroll to bottom when chat input is focused (keyboard opens)
   useEffect(() => {
@@ -374,33 +393,10 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       const Icon = getFileIcon(fileInfo.name);
       
       if (isImageFile(fileInfo.name)) {
-        return (
-          <a href={fileInfo.url} target="_blank" rel="noopener noreferrer" className="block">
-            <img 
-              src={fileInfo.url} 
-              alt={fileInfo.name}
-              className="max-w-[240px] md:max-w-[320px] rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
-              loading="lazy"
-            />
-            <p className="text-[11px] mt-1 opacity-70 truncate">{fileInfo.name}</p>
-          </a>
-        );
+        return <ChatImage url={fileInfo.url} name={fileInfo.name} />;
       }
-      
-      return (
-        <a 
-          href={fileInfo.url} 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className={cn(
-            "flex items-center gap-2 p-2 rounded-lg transition-colors",
-            isOwn ? "hover:bg-white/10" : "hover:bg-muted/50"
-          )}
-        >
-          <Icon className="w-5 h-5 shrink-0" />
-          <span className="text-sm truncate underline underline-offset-2">{fileInfo.name}</span>
-        </a>
-      );
+
+      return <ChatFileLink url={fileInfo.url} name={fileInfo.name} isOwn={isOwn} icon={Icon} />;
     }
     
     // Render formatted text with markdown + link previews
@@ -494,6 +490,21 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       <div className={cn('flex-1 min-h-0 relative', wallpaperClass)}>
         <ScrollArea className="h-full" ref={scrollRef}>
           <div className="p-3 md:p-6 space-y-4 md:space-y-6">
+            {hasOlder && onLoadOlder && (
+              <div className="flex justify-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={loadingOlder}
+                  onClick={() => {
+                    prevScrollHeightRef.current = getScrollContainer()?.scrollHeight ?? 0;
+                    onLoadOlder();
+                  }}
+                >
+                  {loadingOlder ? 'Loading…' : 'Load older messages'}
+                </Button>
+              </div>
+            )}
             {groupedMessages.length === 0 ? (
               <div className="flex items-center justify-center h-full min-h-[300px]">
                 <motion.div

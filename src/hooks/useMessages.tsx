@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { playMessageNotification } from '@/utils/notificationSound';
+import { MESSAGE_PAGE_SIZE, hasMorePages } from '@/lib/paging';
 
 export interface Message {
   id: string;
@@ -18,47 +19,55 @@ export const useMessages = (conversationId: string | null) => {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
-  const fetchMessages = async () => {
-    if (!conversationId) {
-      setMessages([]);
-      setLoading(false);
-      return;
-    }
+  const withSenders = async (rows: any[]): Promise<Message[]> => {
+    const senderIds = [...new Set(rows.map(m => m.sender_id))];
+    const { data: profiles } = senderIds.length > 0
+      ? await supabase.from('profiles').select('id, email, full_name, avatar_url').in('id', senderIds)
+      : { data: [] };
+    const profilesMap = new Map((profiles || []).map(p => [p.id, p]));
+    return rows.map(m => ({ ...m, sender: profilesMap.get(m.sender_id) || null }));
+  };
 
-    // Fetch messages (limit to last 500 to avoid silent truncation)
-    const { data: messagesData } = await supabase
+  // Newest page first; older pages are loaded on request.
+  const fetchPage = async (before?: string) => {
+    let query = supabase
       .from('messages')
       .select('*')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: false })
-      .limit(500);
+      .limit(MESSAGE_PAGE_SIZE);
+    if (before) query = query.lt('created_at', before);
+    const { data } = await query;
+    const rows = (data || []).reverse();
+    return { rows: await withSenders(rows), more: hasMorePages(rows.length) };
+  };
 
-    if (messagesData && messagesData.length > 0) {
-      // Reverse to get chronological order after fetching latest first
-      messagesData.reverse();
-      
-      // Get unique sender IDs
-      const senderIds = [...new Set(messagesData.map(m => m.sender_id))];
-      
-      // Fetch sender profiles
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('id, email, full_name, avatar_url')
-        .in('id', senderIds);
-
-      // Map profiles to messages
-      const profilesMap = new Map(profiles?.map(p => [p.id, p]) || []);
-      const messagesWithSenders = messagesData.map(m => ({
-        ...m,
-        sender: profilesMap.get(m.sender_id) || null
-      }));
-
-      setMessages(messagesWithSenders);
-    } else {
+  const fetchMessages = async () => {
+    if (!conversationId) {
       setMessages([]);
+      setHasOlder(false);
+      setLoading(false);
+      return;
     }
+    const { rows, more } = await fetchPage();
+    setMessages(rows);
+    setHasOlder(more);
     setLoading(false);
+  };
+
+  const loadOlder = async () => {
+    if (!conversationId || loadingOlder || messages.length === 0) return;
+    setLoadingOlder(true);
+    const { rows, more } = await fetchPage(messages[0].created_at);
+    setMessages(prev => {
+      const known = new Set(prev.map(m => m.id));
+      return [...rows.filter(m => !known.has(m.id)), ...prev];
+    });
+    setHasOlder(more);
+    setLoadingOlder(false);
   };
 
   const sendMessage = async (content: string) => {
@@ -194,5 +203,5 @@ export const useMessages = (conversationId: string | null) => {
     };
   }, [conversationId]);
 
-  return { messages, loading, sendMessage, editMessage, deleteMessage, refetch: fetchMessages };
+  return { messages, loading, sendMessage, editMessage, deleteMessage, refetch: fetchMessages, hasOlder, loadingOlder, loadOlder };
 };

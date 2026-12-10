@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
+import { PASSWORD_RECOVERY_KEY } from "./lib/passwordRecovery";
 
 // CRITICAL: Handle OAuth tokens BEFORE React renders
 // This prevents the splash screen from intercepting the OAuth callback
@@ -36,6 +37,16 @@ const handleOAuthTokens = () => {
 
 // Execute before React initializes
 handleOAuthTokens();
+
+// A password reset link: remember it so the app opens the "choose a new password" page.
+if (window.location.hash.includes('type=recovery')) {
+  sessionStorage.setItem(PASSWORD_RECOVERY_KEY, 'true');
+}
+
+// Older installs kept backend answers in this cache; it is no longer used.
+if ('caches' in window) {
+  caches.delete('supabase-cache').catch(() => {});
+}
 
 const rootElement = document.getElementById("root")!;
 createRoot(rootElement).render(<App />);

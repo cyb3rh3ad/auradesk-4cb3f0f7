@@ -132,76 +132,6 @@ export const useSubscription = () => {
     return limits.fileStorageGB === 0 || sizeInGB <= limits.fileStorageGB;
   };
 
-  const canUseAIToken = async (): Promise<boolean> => {
-    const limits = getPlanLimits();
-    if (limits.weeklyTokens === 0) return true; // unlimited
-    
-    if (!user) return false;
-
-    try {
-      // Get current week start (Monday)
-      const now = new Date();
-      const dayOfWeek = now.getDay();
-      const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-      const weekStart = new Date(now.setDate(diff));
-      weekStart.setHours(0, 0, 0, 0);
-
-      const { data, error } = await supabase
-        .from('ai_token_usage')
-        .select('tokens_used')
-        .eq('user_id', user.id)
-        .eq('week_start', weekStart.toISOString().split('T')[0])
-        .single();
-
-      if (error && error.code !== 'PGRST116') throw error;
-
-      const tokensUsed = data?.tokens_used || 0;
-      return tokensUsed < limits.weeklyTokens;
-    } catch (error) {
-      console.error('Error checking AI token usage:', error);
-      return false;
-    }
-  };
-
-  const incrementAITokenUsage = async (): Promise<void> => {
-    if (!user) return;
-
-    const now = new Date();
-    const dayOfWeek = now.getDay();
-    const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-    const weekStart = new Date(now.setDate(diff));
-    weekStart.setHours(0, 0, 0, 0);
-    const weekStartStr = weekStart.toISOString().split('T')[0];
-
-    try {
-      const { data, error: fetchError } = await supabase
-        .from('ai_token_usage')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('week_start', weekStartStr)
-        .single();
-
-      if (fetchError && fetchError.code !== 'PGRST116') throw fetchError;
-
-      if (data) {
-        await supabase
-          .from('ai_token_usage')
-          .update({ tokens_used: data.tokens_used + 1 })
-          .eq('id', data.id);
-      } else {
-        await supabase
-          .from('ai_token_usage')
-          .insert({
-            user_id: user.id,
-            week_start: weekStartStr,
-            tokens_used: 1,
-          });
-      }
-    } catch (error) {
-      console.error('Error incrementing AI token usage:', error);
-    }
-  };
-
   return {
     ...status,
     limits: getPlanLimits(),
@@ -209,8 +139,6 @@ export const useSubscription = () => {
     openCustomerPortal,
     canCreateMeeting,
     canUploadFile,
-    canUseAIToken,
-    incrementAITokenUsage,
     tiers: SUBSCRIPTION_TIERS,
   };
 };

@@ -21,6 +21,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { TwoFactorAuth } from '@/components/settings/TwoFactorAuth';
 import { BiometricSettings } from '@/components/settings/BiometricSettings';
+import { DeleteAccountCard } from '@/components/settings/DeleteAccountCard';
 
 // QR Login Scanner Card component
 const QRLoginScannerCard = () => {
@@ -582,6 +583,8 @@ const Settings = () => {
           <TwoFactorAuth />
           
           <BiometricSettings />
+
+          <DeleteAccountCard />
         </TabsContent>
 
         <TabsContent value="audio-video" className="space-y-4">

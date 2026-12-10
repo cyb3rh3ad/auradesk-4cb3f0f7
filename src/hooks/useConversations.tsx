@@ -61,13 +61,8 @@ export const useConversations = () => {
 
       const profilesMap = new Map((profiles || []).map(p => [p.id, p]));
 
-      // Batch-fetch recent messages for all conversations in one query, then pick the latest per convo
-      const { data: recentMessages } = await supabase
-        .from('messages')
-        .select('conversation_id, content, created_at, sender_id')
-        .in('conversation_id', convoIds)
-        .order('created_at', { ascending: false })
-        .limit(convoIds.length * 2); // fetch enough to cover all convos
+      // One query returns the latest message of every conversation
+      const { data: recentMessages } = await supabase.rpc('last_messages', { _conversation_ids: convoIds });
 
       const lastMessagesMap = new Map<string, { content: string; created_at: string; sender_id: string }>();
       (recentMessages || []).forEach(msg => {

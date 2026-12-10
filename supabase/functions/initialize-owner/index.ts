@@ -6,24 +6,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const decodeJwt = (authHeader: string): { id?: string; email?: string } => {
-  const token = authHeader.replace("Bearer ", "").trim();
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    throw new Error("Invalid JWT format");
-  }
-
-  // Convert URL-safe base64 to standard base64
-  let payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-  while (payload.length % 4 !== 0) {
-    payload += "=";
-  }
-
-  const decoded = atob(payload);
-  const data = JSON.parse(decoded);
-  return { id: data.sub as string | undefined, email: data.email as string | undefined };
-};
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -46,36 +28,21 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-    let userId: string | undefined;
-    let email: string | undefined;
-
-    try {
-      const decoded = decodeJwt(authHeader);
-      userId = decoded.id;
-      email = decoded.email;
-      console.log("JWT decoded", { userId, emailPresent: !!email });
-    } catch (e) {
-      console.log("JWT decode failed", { error: e instanceof Error ? e.message : String(e) });
-      return new Response(JSON.stringify({ 
-        success: false, 
-        error: "Invalid token" 
-      }), {
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const authClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
+    });
+    const { data: verified, error: verifyError } = await authClient.auth.getUser(
+      authHeader.replace("Bearer ", "").trim(),
+    );
+    if (verifyError || !verified?.user?.email) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 401,
       });
     }
-
-    if (!userId || !email) {
-      return new Response(JSON.stringify({ 
-        success: false, 
-        error: "Invalid token" 
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 401,
-      });
-    }
-
-    const user = { id: userId, email };
+    const user = { id: verified.user.id, email: verified.user.email };
     console.log("Authenticated user:", user.id);
 
     const supabaseClient = createClient(

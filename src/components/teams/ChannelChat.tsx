@@ -15,16 +15,18 @@ interface ChannelChatProps {
 
 export function ChannelChat({ channel, teamName }: ChannelChatProps) {
   const { user } = useAuth();
-  const { messages, loading, sendMessage } = useChannelMessages(channel.id);
+  const { messages, loading, sendMessage, hasOlder, loadingOlder, loadOlder } = useChannelMessages(channel.id);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Follow new messages, but stay put when older ones are loaded at the top.
+  const lastMessageId = messages[messages.length - 1]?.id;
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages]);
+  }, [lastMessageId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,6 +112,13 @@ export function ChannelChat({ channel, teamName }: ChannelChatProps) {
           </div>
         ) : (
           <div className="space-y-4">
+            {hasOlder && (
+              <div className="flex justify-center">
+                <Button variant="ghost" size="sm" disabled={loadingOlder} onClick={loadOlder}>
+                  {loadingOlder ? 'Loading…' : 'Load older messages'}
+                </Button>
+              </div>
+            )}
             {groupedMessages.map((group, groupIndex) => {
               const isOwn = group.senderId === user?.id;
               return (

@@ -2,16 +2,20 @@
 export const PENDING_INVITE_KEY = 'auradesk-pending-invite';
 const PUBLISHED_ORIGIN = 'https://auradesk.lovable.app';
 
-export const buildInviteLink = (code: string): string => {
-  let origin = PUBLISHED_ORIGIN;
+/** The address people can open: the current site on the web, the published site inside the desktop and phone apps. */
+export const appBaseUrl = (): string => {
   if (typeof window !== 'undefined') {
     const isNative = (window as any).Capacitor?.isNativePlatform?.() ?? false;
     const isWeb = window.location.protocol === 'http:' || window.location.protocol === 'https:';
     // Desktop and phone apps have no shareable address of their own.
-    if (isWeb && !isNative) origin = window.location.origin;
+    if (isWeb && !isNative) return window.location.origin;
   }
-  return `${origin}/#/join/${code}`;
+  return PUBLISHED_ORIGIN;
 };
+
+export const buildInviteLink = (code: string): string => `${appBaseUrl()}/#/join/${code}`;
+
+export const buildMeetingLink = (meetingId: string): string => `${appBaseUrl()}/#/meetings?meeting=${meetingId}`;
 
 export const setPendingInvite = (code: string) => {
   try { localStorage.setItem(PENDING_INVITE_KEY, code); } catch (e) {}

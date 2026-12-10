@@ -4,7 +4,10 @@ export type CallSignalType = 'invitation' | 'cancelled' | 'accepted' | 'declined
 
 export interface CallSignal {
   type: CallSignalType;
+  /** The call's key: a conversation id, or `team:<team id>` for a team call. */
   conversationId: string;
+  /** Media room to join; defaults to the conversation's room. */
+  roomName?: string;
   fromUserId: string;
   /** Identifies the tab or device that sent it, so a person's other devices can react. */
   deviceId: string;
@@ -32,3 +35,10 @@ export const callUserTopic = (userId: string) => `call-user:${userId}`;
 
 /** Hanging up ends a one-to-one call for both people; in a group the others keep talking. */
 export const shouldEndForEveryone = (isGroup: boolean) => !isGroup;
+
+/** Team calls ring through the same signals, keyed by team instead of conversation. */
+export const teamCallKey = (teamId: string) => `team:${teamId}`;
+
+/** The media room a call uses: its own room when given, otherwise the conversation's. */
+export const callRoomName = (call: { conversationId: string; roomName?: string }) =>
+  call.roomName ?? `call-${call.conversationId}`;

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { promoProblem } from "../_shared/rules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -52,11 +53,10 @@ serve(async (req) => {
       .select('*')
       .eq('promo_code_id', promoCodeId)
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (existingUsage) {
-      throw new Error("You have already used this promo code");
-    }
+    const problem = promoProblem(promoCode, !!existingUsage, new Date());
+    if (problem) throw new Error(problem);
 
     // Record promo code usage
     const { error: usageError } = await supabaseClient

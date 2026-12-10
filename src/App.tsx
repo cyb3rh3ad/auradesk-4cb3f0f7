@@ -24,6 +24,7 @@ import { PWAUpdateHandler } from "@/components/PWAUpdateHandler";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { CommandPalette } from "@/components/CommandPalette";
 import { PendingInviteHandler } from "@/components/PendingInviteHandler";
+import { PasswordRecoveryRedirect } from "@/components/auth/PasswordRecoveryRedirect";
 import { supabase } from "@/integrations/supabase/client";
 import { isElectronApp } from "@/hooks/useIsElectron";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -50,6 +51,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const ElectronCall = lazy(() => import("./pages/ElectronCall"));
 const FocusRoom = lazy(() => import("./pages/FocusRoom"));
 const Join = lazy(() => import("./pages/Join"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 // Route loading fallback
 const RouteLoader = () => (
@@ -240,6 +242,7 @@ const App = () => {
               <ThemeInit />
               <OwnerInitializer />
               <HelpNotification />
+              <PasswordRecoveryRedirect />
               <Routes>
                 <Route path="/" element={<RootRoute />} />
                 <Route path="/auth" element={<Auth />} />
@@ -247,6 +250,7 @@ const App = () => {
                 <Route path="/privacy" element={<Suspense fallback={<RouteLoader />}><Privacy /></Suspense>} />
                 <Route path="/electron-call" element={<Suspense fallback={<RouteLoader />}><ElectronCall /></Suspense>} />
                 <Route path="/join/:code" element={<Suspense fallback={<RouteLoader />}><Join /></Suspense>} />
+                <Route path="/reset-password" element={<Suspense fallback={<RouteLoader />}><ResetPassword /></Suspense>} />
                 <Route
                   path="/*"
                   element={

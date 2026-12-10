@@ -1482,6 +1482,7 @@ export type Database = {
     }
     Functions: {
       accept_team_invite: { Args: { _code: string }; Returns: string }
+      can_read_chat_file: { Args: { _name: string }; Returns: boolean }
       can_see_user: { Args: { _other: string }; Returns: boolean }
       check_team_role: {
         Args: { _required_roles: string[]; _team_id: string; _user_id: string }
@@ -1494,6 +1495,11 @@ export type Database = {
           refresh_token: string
           status: string
         }[]
+      }
+      delete_user_data: { Args: { _user: string }; Returns: undefined }
+      deliver_scheduled_messages: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       find_user_by_handle: {
         Args: { _handle: string }
@@ -1539,6 +1545,19 @@ export type Database = {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
       }
+      last_messages: {
+        Args: { _conversation_ids: string[] }
+        Returns: {
+          content: string
+          conversation_id: string
+          created_at: string
+          sender_id: string
+        }[]
+      }
+      refresh_my_storage_usage: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       search_messages: {
         Args: { max_results?: number; search_query: string }
         Returns: {
@@ -1561,6 +1580,7 @@ export type Database = {
           username: string
         }[]
       }
+      storage_has_room: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       app_role: "owner" | "admin" | "user"

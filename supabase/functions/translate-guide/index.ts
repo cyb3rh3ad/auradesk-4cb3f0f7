@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,7 +23,27 @@ serve(async (req) => {
   }
 
   try {
+    // Translating costs AI credits, so it is for signed-in people only.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const authClient = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      auth: { persistSession: false },
+    });
+    const { data: caller, error: callerError } = await authClient.auth.getUser(authHeader.replace("Bearer ", "").trim());
+    if (callerError || !caller?.user) {
+      return new Response(
+        JSON.stringify({ error: "Sign in to translate the guide" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const { content, targetLanguage } = await req.json();
+    if (typeof content !== "string" || content.length > 40000 || typeof targetLanguage !== "string" ||
+        (targetLanguage !== "en" && !LANGUAGE_NAMES[targetLanguage])) {
+      return new Response(
+        JSON.stringify({ error: "Invalid content or language" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     
     if (!content || !targetLanguage) {
       return new Response(

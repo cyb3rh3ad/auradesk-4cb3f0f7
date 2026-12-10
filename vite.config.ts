@@ -31,20 +31,7 @@ export default defineConfig(({ mode }) => {
           // Never cache OAuth redirect routes
           navigateFallbackDenylist: [/^\/~oauth/],
           runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'supabase-cache',
-                expiration: {
-                  maxEntries: 50,
-                  maxAgeSeconds: 60 * 60 * 24
-                },
-                cacheableResponse: {
-                  statuses: [0, 200]
-                }
-              }
-            },
+            // Backend answers are never cached: they are private and must be fresh.
             {
               urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/,
               handler: 'StaleWhileRevalidate',

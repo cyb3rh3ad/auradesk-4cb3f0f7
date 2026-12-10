@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTeams, Team } from '@/hooks/useTeams';
 import { useFriends, Friend } from '@/hooks/useFriends';
-import { useTeamCallInvitations } from '@/hooks/useTeamCallInvitations';
 import { useTeamChannels, TeamChannel } from '@/hooks/useTeamChannels';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,8 +14,6 @@ import { Users, Plus, UserPlus, Loader2, Check, MessageCircle, ArrowLeft, Hash, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { TeamChat } from '@/components/teams/TeamChat';
-import { TeamCallDialog } from '@/components/teams/TeamCallDialog';
-import { IncomingTeamCallDialog } from '@/components/teams/IncomingTeamCallDialog';
 import { TeamChannelsSidebar } from '@/components/teams/TeamChannelsSidebar';
 import { ChannelChat } from '@/components/teams/ChannelChat';
 import { VoiceChannelRoom } from '@/components/teams/VoiceChannelRoom';
@@ -28,11 +25,6 @@ const Teams = () => {
   const isMobile = useIsMobile();
   const { teams, loading, createTeam, addMember, refetch } = useTeams();
   const { friends, loading: friendsLoading } = useFriends();
-  const { 
-    incomingTeamCall, 
-    acceptTeamCall, 
-    declineTeamCall 
-  } = useTeamCallInvitations();
   const [createOpen, setCreateOpen] = useState(false);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
@@ -47,22 +39,6 @@ const Teams = () => {
   const [adding, setAdding] = useState(false);
   const [selectedFriends, setSelectedFriends] = useState<Set<string>>(new Set());
   
-  // State for joining a call from invitation
-  const [joiningCallTeam, setJoiningCallTeam] = useState<Team | null>(null);
-  const [joiningCallIsVideo, setJoiningCallIsVideo] = useState(false);
-
-  // Handle accepting incoming team call
-  const handleAcceptTeamCall = () => {
-    if (!incomingTeamCall) return;
-    
-    const team = teams.find(t => t.id === incomingTeamCall.teamId);
-    if (team) {
-      setJoiningCallTeam(team);
-      setJoiningCallIsVideo(incomingTeamCall.isVideo);
-    }
-    acceptTeamCall();
-  };
-
   const toggleFriend = (friendId: string) => {
     setSelectedFriends(prev => {
       const newSet = new Set(prev);
@@ -265,26 +241,7 @@ const Teams = () => {
           </div>
         </div>
 
-        {/* Incoming Team Call Dialog */}
-        <IncomingTeamCallDialog
-          open={!!incomingTeamCall}
-          callerName={incomingTeamCall?.callerName || ''}
-          callerAvatar={incomingTeamCall?.callerAvatar}
-          teamName={incomingTeamCall?.teamName || ''}
-          isVideo={incomingTeamCall?.isVideo || false}
-          onAccept={handleAcceptTeamCall}
-          onDecline={declineTeamCall}
-        />
 
-        {/* Team Call Dialog for joining from invitation */}
-        {joiningCallTeam && (
-          <TeamCallDialog
-            team={joiningCallTeam}
-            isVideo={joiningCallIsVideo}
-            open={!!joiningCallTeam}
-            onClose={() => setJoiningCallTeam(null)}
-          />
-        )}
       </>
     );
 
@@ -518,26 +475,7 @@ const Teams = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Incoming Team Call Dialog */}
-      <IncomingTeamCallDialog
-        open={!!incomingTeamCall}
-        callerName={incomingTeamCall?.callerName || ''}
-        callerAvatar={incomingTeamCall?.callerAvatar}
-        teamName={incomingTeamCall?.teamName || ''}
-        isVideo={incomingTeamCall?.isVideo || false}
-        onAccept={handleAcceptTeamCall}
-        onDecline={declineTeamCall}
-      />
 
-      {/* Team Call Dialog for joining from invitation */}
-      {joiningCallTeam && (
-        <TeamCallDialog
-          team={joiningCallTeam}
-          isVideo={joiningCallIsVideo}
-          open={!!joiningCallTeam}
-          onClose={() => setJoiningCallTeam(null)}
-        />
-      )}
     </div>
   );
 

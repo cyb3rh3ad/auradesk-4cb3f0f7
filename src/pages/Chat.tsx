@@ -32,7 +32,7 @@ const Chat = () => {
   
   const initialConversation = searchParams.get('conversation');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialConversation);
-  const { messages, sendMessage, editMessage, deleteMessage, loading: messagesLoading, refetch: refetchMessages } = useMessages(selectedConversationId);
+  const { messages, sendMessage, editMessage, deleteMessage, loading: messagesLoading, refetch: refetchMessages, hasOlder, loadingOlder, loadOlder } = useMessages(selectedConversationId);
 
   // Handle URL param changes
   useEffect(() => {
@@ -177,6 +177,9 @@ const Chat = () => {
                   isGroup={selectedConversation?.is_group || false}
                   conversationId={selectedConversationId}
                   otherUserId={getOtherUserId()}
+                  hasOlder={hasOlder}
+                  loadingOlder={loadingOlder}
+                  onLoadOlder={loadOlder}
                 />
               </div>
             </motion.div>
@@ -253,6 +256,9 @@ const Chat = () => {
             isGroup={selectedConversation?.is_group || false}
             conversationId={selectedConversationId}
             otherUserId={getOtherUserId()}
+                  hasOlder={hasOlder}
+                  loadingOlder={loadingOlder}
+                  onLoadOlder={loadOlder}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5">

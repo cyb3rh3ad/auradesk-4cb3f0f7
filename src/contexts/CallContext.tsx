@@ -12,6 +12,7 @@ import {
   INVITE_STALE_MS,
   callUserTopic,
   shouldEndForEveryone,
+  teamCallKey,
 } from '@/lib/callSignals';
 
 interface CallInvitation {
@@ -23,6 +24,7 @@ interface CallInvitation {
   isVideo: boolean;
   isGroup: boolean;
   memberIds: string[];
+  roomName?: string;
   receivedAt: number;
 }
 
@@ -33,10 +35,12 @@ interface ActiveCall {
   isCaller: boolean;
   isGroup: boolean;
   peerIds: string[];
+  roomName?: string;
 }
 
 interface CallContextType {
   startCall: (conversationId: string, conversationName: string, isVideo: boolean) => Promise<void>;
+  startTeamCall: (teamId: string, teamName: string, isVideo: boolean) => Promise<void>;
   endCurrentCall: () => void;
   activeCall: ActiveCall | null;
 }
@@ -126,6 +130,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
           isVideo: !!signal.isVideo,
           isGroup: !!signal.isGroup,
           memberIds: signal.memberIds || [],
+          roomName: signal.roomName,
           receivedAt: Date.now(),
         });
         break;
@@ -236,61 +241,68 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     [],
   );
 
-  const startCall = useCallback(
-    async (conversationId: string, conversationName: string, isVideo: boolean) => {
+  // Shared by one-to-one, group and team calls: opens the call window, then rings everyone else.
+  const beginCall = useCallback(
+    async (
+      key: string,
+      name: string,
+      isVideo: boolean,
+      roomName: string | undefined,
+      loadMembers: () => Promise<{ memberIds: string[]; isGroup: boolean | null }>,
+    ) => {
       if (!user || activeCallRef.current) return;
 
       // Open the call window right away; the details below arrive a moment later.
       answeredRef.current = false;
       setIncomingCall(null);
-      setActiveCall({ conversationId, conversationName, isVideo, isCaller: true, isGroup: false, peerIds: [] });
+      setActiveCall({ conversationId: key, conversationName: name, isVideo, isCaller: true, isGroup: !!roomName, peerIds: [], roomName });
 
-      const [membersRes, profileRes, convRes] = await Promise.all([
-        supabase.from('conversation_members').select('user_id').eq('conversation_id', conversationId),
+      const [members, profileRes] = await Promise.all([
+        loadMembers(),
         supabase.from('profiles').select('full_name, avatar_url, email').eq('id', user.id).maybeSingle(),
-        supabase.from('conversations').select('is_group').eq('id', conversationId).maybeSingle(),
       ]);
 
       // Hung up while we were loading.
-      if (activeCallRef.current?.conversationId !== conversationId) return;
+      if (activeCallRef.current?.conversationId !== key) return;
 
-      const memberIds = (membersRes.data || []).map((m) => m.user_id);
+      const memberIds = members.memberIds;
       const peerIds = memberIds.filter((id) => id !== user.id);
-      const isGroup = convRes.data?.is_group ?? peerIds.length > 1;
+      const isGroup = members.isGroup ?? peerIds.length > 1;
       const callerName = profileRes.data?.full_name || profileRes.data?.email || 'Unknown';
 
-      setActiveCall({ conversationId, conversationName, isVideo, isCaller: true, isGroup, peerIds });
+      setActiveCall({ conversationId: key, conversationName: name, isVideo, isCaller: true, isGroup, peerIds, roomName });
 
       const invitation = {
         type: 'invitation' as const,
-        conversationId,
+        conversationId: key,
+        roomName,
         callerName,
         callerAvatar: profileRes.data?.avatar_url ?? null,
-        conversationName,
+        conversationName: name,
         isVideo,
         isGroup,
         memberIds,
       };
 
       sendSignal(peerIds, invitation);
-      sendCallPushNotification(peerIds, conversationId, user.id, callerName, conversationName, isVideo);
+      sendCallPushNotification(peerIds, key, user.id, callerName, name, isVideo);
 
       // Keep ringing until someone answers.
       let rings = 0;
       stopRinging();
       ringIntervalRef.current = setInterval(() => {
         const current = activeCallRef.current;
-        if (!current || current.conversationId !== conversationId || answeredRef.current) {
+        if (!current || current.conversationId !== key || answeredRef.current) {
           stopRinging();
           return;
         }
         rings++;
         if (rings >= MAX_RINGS) {
           stopRinging();
-          sendSignal(peerIds, { type: 'cancelled', conversationId });
+          sendSignal(peerIds, { type: 'cancelled', conversationId: key });
           if (!isGroup) {
             setActiveCall(null);
-            toast({ title: 'No answer', description: `${conversationName} didn't pick up.` });
+            toast({ title: 'No answer', description: `${name} didn't pick up.` });
           }
           return;
         }
@@ -298,6 +310,28 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
       }, RING_INTERVAL_MS);
     },
     [user, sendSignal, sendCallPushNotification, stopRinging, setActiveCall, setIncomingCall, toast],
+  );
+
+  const startCall = useCallback(
+    (conversationId: string, conversationName: string, isVideo: boolean) =>
+      beginCall(conversationId, conversationName, isVideo, undefined, async () => {
+        const [membersRes, convRes] = await Promise.all([
+          supabase.from('conversation_members').select('user_id').eq('conversation_id', conversationId),
+          supabase.from('conversations').select('is_group').eq('id', conversationId).maybeSingle(),
+        ]);
+        return { memberIds: (membersRes.data || []).map((m) => m.user_id), isGroup: convRes.data?.is_group ?? null };
+      }),
+    [beginCall],
+  );
+
+  // A team call is always a group call in the team's own room.
+  const startTeamCall = useCallback(
+    (teamId: string, teamName: string, isVideo: boolean) =>
+      beginCall(teamCallKey(teamId), teamName, isVideo, `team-call-${teamId}`, async () => {
+        const { data } = await supabase.from('team_members').select('user_id').eq('team_id', teamId);
+        return { memberIds: (data || []).map((m) => m.user_id), isGroup: true };
+      }),
+    [beginCall],
   );
 
   const endCurrentCall = useCallback(() => {
@@ -331,6 +365,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
       isCaller: false,
       isGroup: call.isGroup,
       peerIds: call.isGroup ? call.memberIds.filter((id) => id !== user.id) : [call.callerId],
+      roomName: call.roomName,
     });
     setIncomingCall(null);
   }, [user, sendSignal, setActiveCall, setIncomingCall]);
@@ -344,12 +379,12 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   }, [user, sendSignal, setIncomingCall]);
 
   return (
-    <CallContext.Provider value={{ startCall, endCurrentCall, activeCall }}>
+    <CallContext.Provider value={{ startCall, startTeamCall, endCurrentCall, activeCall }}>
       {children}
 
       <IncomingCallDialog
         open={!!incomingCall && !activeCall}
-        callerName={incomingCall?.callerName || ''}
+        callerName={incomingCall ? (incomingCall.roomName ? `${incomingCall.callerName} · ${incomingCall.conversationName}` : incomingCall.callerName) : ''}
         callerAvatar={incomingCall?.callerAvatar}
         isVideo={incomingCall?.isVideo || false}
         onAccept={handleAcceptCall}

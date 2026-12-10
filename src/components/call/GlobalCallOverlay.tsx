@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useCall } from '@/contexts/CallContext';
+import { callRoomName } from '@/lib/callSignals';
 import { ResizableCallWindow } from './ResizableCallWindow';
 import { HybridCallRoom } from './HybridCallRoom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -61,7 +62,7 @@ export const GlobalCallOverlay = () => {
   }
 
   const participantName = user.email?.split('@')[0] || 'User';
-  const roomName = `call-${activeCall.conversationId}`;
+  const roomName = callRoomName(activeCall);
 
   return (
     <ResizableCallWindow

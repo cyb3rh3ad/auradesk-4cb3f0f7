@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { buildMeetingLink } from '@/lib/invite';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -73,6 +74,7 @@ export const useMeetings = () => {
   ) => {
     if (!user) return;
 
+    const meetingId = crypto.randomUUID();
     try {
       const { data, error } = await supabase
         .from('meetings')
@@ -83,7 +85,8 @@ export const useMeetings = () => {
           duration_minutes: duration,
           team_id: teamId || null,
           created_by: user.id,
-          meeting_link: `https://meet.app/${Math.random().toString(36).substring(7)}`,
+          id: meetingId,
+          meeting_link: buildMeetingLink(meetingId),
         })
         .select()
         .single();

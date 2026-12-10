@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,22 @@ const Subscription = () => {
     },
   ];
 
+  // Back from the payment page: confirm and refresh the plan straight away.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paymentResult = searchParams.get('success') ? 'success' : searchParams.get('canceled') ? 'canceled' : null;
+  useEffect(() => {
+    if (!paymentResult) return;
+    if (paymentResult === 'success') {
+      toast.success('Payment received — your plan is being updated.');
+      checkSubscription();
+      const retry = setTimeout(checkSubscription, 4000);
+      setSearchParams({}, { replace: true });
+      return () => clearTimeout(retry);
+    }
+    toast.info('Checkout canceled. Nothing was charged.');
+    setSearchParams({}, { replace: true });
+  }, [paymentResult]);
+
   const handleUpgrade = async (planType: 'advanced' | 'professional') => {
     // If 100% off promo code, activate directly without Stripe
     if (validPromoCode?.discount_percent === 100) {
@@ -130,12 +147,11 @@ const Subscription = () => {
       body: { 
         priceId,
         promoCodeId: validPromoCode?.id,
-        stripeCouponId: validPromoCode?.stripeCouponId
       },
     });
     
-    if (error) {
-      toast.error('Failed to create checkout session');
+    if (error || data?.error) {
+      toast.error(data?.error || 'Failed to create checkout session');
       return;
     }
     

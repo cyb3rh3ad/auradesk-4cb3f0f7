@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { MESSAGE_PAGE_SIZE, hasMorePages } from '@/lib/paging';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -206,42 +207,56 @@ export function useChannelMessages(channelId: string | null) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
-  const fetchMessages = useCallback(async () => {
-    if (!channelId) return;
-
-    // Fetch messages without join (since FK doesn't exist in types yet)
-    const { data, error } = await supabase
+  const fetchPage = useCallback(async (before?: string) => {
+    let query = supabase
       .from('channel_messages')
       .select('*')
       .eq('channel_id', channelId)
-      .order('created_at', { ascending: true })
-      .limit(100);
-
+      .order('created_at', { ascending: false })
+      .limit(MESSAGE_PAGE_SIZE);
+    if (before) query = query.lt('created_at', before);
+    const { data, error } = await query;
     if (error) {
       console.error('Error fetching messages:', error);
-      setMessages([]);
-      setLoading(false);
-      return;
+      return { rows: [] as ChannelMessage[], more: false };
     }
+    const rows = (data || []).reverse();
 
     // Fetch sender profiles separately
-    const senderIds = [...new Set((data || []).map(m => m.sender_id))];
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, full_name, username, email, avatar_url')
-      .in('id', senderIds);
+    const senderIds = [...new Set(rows.map(m => m.sender_id))];
+    const { data: profiles } = senderIds.length > 0
+      ? await supabase.from('profiles').select('id, full_name, username, email, avatar_url').in('id', senderIds)
+      : { data: [] };
+    const profileMap = new Map((profiles || []).map(p => [p.id, p]));
 
-    const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
-
-    const messagesWithSenders = (data || []).map(msg => ({
-      ...msg,
-      sender: profileMap.get(msg.sender_id) || undefined,
-    }));
-
-    setMessages(messagesWithSenders);
-    setLoading(false);
+    return {
+      rows: rows.map(msg => ({ ...msg, sender: profileMap.get(msg.sender_id) || undefined })) as ChannelMessage[],
+      more: hasMorePages(rows.length),
+    };
   }, [channelId]);
+
+  const fetchMessages = useCallback(async () => {
+    if (!channelId) return;
+    const { rows, more } = await fetchPage();
+    setMessages(rows);
+    setHasOlder(more);
+    setLoading(false);
+  }, [channelId, fetchPage]);
+
+  const loadOlder = async () => {
+    if (!channelId || loadingOlder || messages.length === 0) return;
+    setLoadingOlder(true);
+    const { rows, more } = await fetchPage(messages[0].created_at);
+    setMessages(prev => {
+      const known = new Set(prev.map(m => m.id));
+      return [...rows.filter(m => !known.has(m.id)), ...prev];
+    });
+    setHasOlder(more);
+    setLoadingOlder(false);
+  };
 
   useEffect(() => {
     if (!channelId) {
@@ -304,6 +319,9 @@ export function useChannelMessages(channelId: string | null) {
   return {
     messages,
     loading,
+    hasOlder,
+    loadingOlder,
+    loadOlder,
     sendMessage,
     refetch: fetchMessages,
   };

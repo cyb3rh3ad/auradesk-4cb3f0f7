@@ -29,17 +29,29 @@ export const UserGuideDownload = ({ variant = 'button', className }: UserGuideDo
     setIsTranslating(true);
 
     try {
-      // Call the translation edge function
-      const { data, error } = await supabase.functions.invoke('translate-guide', {
-        body: {
-          content: USER_GUIDE_CONTENT,
-          targetLanguage: langCode,
-        },
-      });
+      // English needs no translation; other languages are translated for signed-in people.
+      let translatedContent = USER_GUIDE_CONTENT;
+      if (langCode !== 'en') {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) {
+          toast({
+            title: "Sign in for other languages",
+            description: "The guide is available in English without an account.",
+          });
+          setIsTranslating(false);
+          setSelectedLanguage(null);
+          return;
+        }
+        const { data, error } = await supabase.functions.invoke('translate-guide', {
+          body: {
+            content: USER_GUIDE_CONTENT,
+            targetLanguage: langCode,
+          },
+        });
 
-      if (error) throw error;
-
-      const translatedContent = data.translatedContent || USER_GUIDE_CONTENT;
+        if (error) throw error;
+        translatedContent = data.translatedContent || USER_GUIDE_CONTENT;
+      }
       
       setIsDownloading(true);
       

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { countAiUse, quotaExceeded } from "../_shared/aiQuota.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,6 +34,9 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const quota = await countAiUse(user.id);
+    if (!quota.allowed) return quotaExceeded(quota.limit, corsHeaders);
 
     const { conversationId, messageCount } = await req.json();
 
