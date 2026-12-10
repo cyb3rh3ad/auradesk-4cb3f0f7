@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { InviteLinkButton } from '@/components/teams/InviteLinkButton';
 import { Users, Plus, UserPlus, Loader2, Check, MessageCircle, ArrowLeft, Hash, Volume2, Vote, FileSignature } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -463,19 +464,23 @@ const Teams = () => {
                     <span className="text-xs font-medium px-2 py-1 rounded-full bg-primary/10 text-primary">
                       {team.user_role}
                     </span>
-                    {(team.user_role === 'owner' || team.user_role === 'admin') && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedTeamId(team.id);
-                          setAddMemberOpen(true);
-                        }}
-                      >
-                        <UserPlus className="w-4 h-4" />
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-1">
+                      <InviteLinkButton teamId={team.id} teamName={team.name} />
+                      {(team.user_role === 'owner' || team.user_role === 'admin') && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label="Add member by username"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedTeamId(team.id);
+                            setAddMemberOpen(true);
+                          }}
+                        >
+                          <UserPlus className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>

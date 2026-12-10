@@ -228,12 +228,12 @@ const Landing = () => {
             </div>
 
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight">
-              The workspace that{" "}
-              <span className="text-cosmic-glow">doesn't suck</span>
+              Your crew's{" "}
+              <span className="text-cosmic-glow">online clubhouse</span>
             </h1>
 
             <p className="text-lg md:text-xl lg:text-2xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-              Chat, calls, meetings, AI, and a virtual world to hang out in — without the enterprise price tag or the 200-page admin guide.
+              A little pixel village where your team actually hangs out. Walk up to someone and just talk — with chat, calls and decisions built in, and no enterprise price tag.
             </p>
 
             {/* Anti-features bar */}
@@ -259,7 +259,7 @@ const Landing = () => {
                   <Smartphone className="w-5 h-5" /> Android
                 </SparklingButton>
                 <SparklingButton onClick={() => navigate(user ? "/dashboard" : "/auth")} variant="outline" className="text-lg h-14 px-8 w-full">
-                  <Globe className="w-5 h-5" /> Use in Browser
+                  <Globe className="w-5 h-5" /> Start free in browser
                 </SparklingButton>
               </div>
             ) : (
@@ -307,7 +307,7 @@ const Landing = () => {
                   </div>
                 </div>
                 <SparklingButton onClick={() => navigate(user ? "/dashboard" : "/auth")} variant="outline" className="text-lg h-14 px-8 w-[280px]">
-                  <Globe className="w-5 h-5" /> Use in Browser
+                  <Globe className="w-5 h-5" /> Start free in browser
                 </SparklingButton>
               </div>
             )}

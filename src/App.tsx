@@ -23,6 +23,7 @@ import { UpdateDialog } from "@/components/UpdateDialog";
 import { PWAUpdateHandler } from "@/components/PWAUpdateHandler";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { CommandPalette } from "@/components/CommandPalette";
+import { PendingInviteHandler } from "@/components/PendingInviteHandler";
 import { supabase } from "@/integrations/supabase/client";
 import { isElectronApp } from "@/hooks/useIsElectron";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -49,6 +50,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const ElectronCall = lazy(() => import("./pages/ElectronCall"));
 const FocusRoom = lazy(() => import("./pages/FocusRoom"));
 const AuraVille = lazy(() => import("./pages/AuraVille"));
+const Join = lazy(() => import("./pages/Join"));
 
 // Route loading fallback
 const RouteLoader = () => (
@@ -245,11 +247,13 @@ const App = () => {
                 <Route path="/terms" element={<Suspense fallback={<RouteLoader />}><Terms /></Suspense>} />
                 <Route path="/privacy" element={<Suspense fallback={<RouteLoader />}><Privacy /></Suspense>} />
                 <Route path="/electron-call" element={<Suspense fallback={<RouteLoader />}><ElectronCall /></Suspense>} />
+                <Route path="/join/:code" element={<Suspense fallback={<RouteLoader />}><Join /></Suspense>} />
                 <Route
                   path="/*"
                   element={
                     <ProtectedRoute>
                       <OnboardingCheck />
+                      <PendingInviteHandler />
                       <PushNotificationInit />
                       <PresenceProvider>
                         <CallProvider>

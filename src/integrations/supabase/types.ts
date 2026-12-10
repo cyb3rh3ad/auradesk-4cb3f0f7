@@ -1151,6 +1151,42 @@ export type Database = {
           },
         ]
       }
+      team_invites: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          id?: string
+          team_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_invites_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_members: {
         Row: {
           id: string
@@ -1445,9 +1481,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_team_invite: { Args: { _code: string }; Returns: string }
       check_team_role: {
         Args: { _required_roles: string[]; _team_id: string; _user_id: string }
         Returns: boolean
+      }
+      get_or_create_team_invite: { Args: { _team_id: string }; Returns: string }
+      get_team_invite_preview: {
+        Args: { _code: string }
+        Returns: {
+          inviter_name: string
+          member_count: number
+          team_avatar_url: string
+          team_name: string
+        }[]
       }
       has_role: {
         Args: {
