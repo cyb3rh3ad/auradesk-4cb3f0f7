@@ -16,7 +16,7 @@ async function createToken(
 ): Promise<string> {
   const header = { alg: "HS256", typ: "JWT" };
   const now = Math.floor(Date.now() / 1000);
-  const exp = now + 3600;
+  const exp = now + 6 * 3600; // long calls can still reconnect
 
   const payload = {
     iss: apiKey,
@@ -126,6 +126,40 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: 'roomName is required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Only people who belong to a conversation, team or meeting may join its call.
+    // These lookups run as the caller, so the database's own access rules decide.
+    const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+    const match = String(roomName).match(new RegExp(`^(call|team-call|voice|meeting)-(${UUID})$`, 'i'));
+    let allowed = false;
+    if (match) {
+      const [, kind, id] = match;
+      if (kind === 'call') {
+        const { data } = await supabase.from('conversation_members').select('id')
+          .eq('conversation_id', id).eq('user_id', userId).limit(1);
+        allowed = !!data?.length;
+      } else if (kind === 'team-call') {
+        const { data } = await supabase.from('team_members').select('id')
+          .eq('team_id', id).eq('user_id', userId).limit(1);
+        allowed = !!data?.length;
+      } else if (kind === 'voice') {
+        const { data: channel } = await supabase.from('team_channels').select('team_id').eq('id', id).maybeSingle();
+        if (channel?.team_id) {
+          const { data } = await supabase.from('team_members').select('id')
+            .eq('team_id', channel.team_id).eq('user_id', userId).limit(1);
+          allowed = !!data?.length;
+        }
+      } else {
+        const { data } = await supabase.from('meetings').select('id').eq('id', id).limit(1);
+        allowed = !!data?.length;
+      }
+    }
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({ error: 'You are not part of this call' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

@@ -183,6 +183,7 @@ export const IncomingCallDialog = ({
                     <motion.button
                       className="w-12 h-12 rounded-full bg-red-500/15 hover:bg-red-500/25 text-red-400 hover:text-red-300 flex items-center justify-center transition-colors"
                       onClick={handleDecline}
+                      aria-label="Decline call"
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                     >
@@ -193,6 +194,7 @@ export const IncomingCallDialog = ({
                     <motion.button
                       className="w-12 h-12 rounded-full bg-green-500 hover:bg-green-400 text-white flex items-center justify-center transition-colors shadow-lg shadow-green-500/30"
                       onClick={handleAccept}
+                      aria-label="Accept call"
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                       animate={{ 

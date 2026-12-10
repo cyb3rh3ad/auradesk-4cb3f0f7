@@ -243,24 +243,23 @@ export const ResizableCallWindow = ({
                 <ArrowDownLeft className="w-3.5 h-3.5" />
               </button>
             )}
-            <button className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors" onClick={toggleMinimize}>
+            <button className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors" onClick={toggleMinimize} aria-label="Minimize call window">
               <Minimize2 className="w-3.5 h-3.5" />
             </button>
             <button className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors" onClick={handleMaximize}>
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
-            <button className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors" onClick={onClose}>
+            <button className="h-7 w-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors" onClick={onClose} aria-label="Close call window">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
         {/* Content */}
-        {!isMinimized && (
-          <div className="h-[calc(100%-40px)] overflow-hidden">
-            {React.cloneElement(children as React.ReactElement, { pipMode })}
-          </div>
-        )}
+        {/* Stays mounted while minimized: unmounting would hang up the call. */}
+        <div className={cn("h-[calc(100%-40px)] overflow-hidden", isMinimized && "hidden")}>
+          {React.cloneElement(children as React.ReactElement, { pipMode })}
+        </div>
 
         {/* Resize handles */}
         {!isMinimized && (

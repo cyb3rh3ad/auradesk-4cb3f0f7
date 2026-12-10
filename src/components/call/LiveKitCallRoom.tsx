@@ -4,10 +4,14 @@ import {
   useRoomContext,
   useParticipants,
   useLocalParticipant,
+  useTracks,
+  isTrackReference,
+  VideoTrack,
   RoomAudioRenderer,
+  StartAudio,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { RoomEvent } from 'livekit-client';
+import { RoomEvent, Track, DisconnectReason, VideoPresets, type RoomOptions } from 'livekit-client';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -30,6 +34,30 @@ export interface LiveKitCallRoomProps {
 
 const MAX_TOKEN_RETRIES = 3;
 const TOKEN_RETRY_DELAY = 1500;
+/** How many times a dropped call rejoins by itself before asking the person. */
+const MAX_AUTO_REJOINS = 3;
+
+// Tuned for low delay on weak connections: quality adapts per viewer, silence is not sent,
+// and audio carries redundancy so short packet loss does not cut words.
+const ROOM_OPTIONS: RoomOptions = {
+  adaptiveStream: true,
+  dynacast: true,
+  disconnectOnPageLeave: true,
+  audioCaptureDefaults: {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  },
+  videoCaptureDefaults: {
+    resolution: VideoPresets.h720.resolution,
+  },
+  publishDefaults: {
+    dtx: true,
+    red: true,
+    simulcast: true,
+    videoCodec: 'vp8',
+  },
+};
 
 export function LiveKitCallRoom({
   roomName,
@@ -44,11 +72,17 @@ export function LiveKitCallRoom({
   const [token, setToken] = useState<string | null>(null);
   const [livekitUrl, setLivekitUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
-  const [retryCount, setRetryCount] = useState(0);
+  const [isRejoining, setIsRejoining] = useState(false);
+  const [deviceProblem, setDeviceProblem] = useState<string | null>(null);
+  // Each connection attempt gets its own room instance.
+  const [session, setSession] = useState(0);
   const fetchedRef = useRef(false);
   const mountedRef = useRef(true);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const connectedRef = useRef(false);
+  const rejoinsRef = useRef(0);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -65,9 +99,6 @@ export function LiveKitCallRoom({
       setIsLoading(true);
       setError(null);
 
-      console.log(`[LiveKit] Requesting token (attempt ${attempt + 1}/${MAX_TOKEN_RETRIES}) for room: ${roomName}`);
-
-      // Use supabase.functions.invoke — handles auth headers automatically
       const { data, error: fnError } = await supabase.functions.invoke('livekit-token', {
         body: { roomName, participantName },
       });
@@ -75,6 +106,14 @@ export function LiveKitCallRoom({
       if (!mountedRef.current) return;
 
       if (fnError) {
+        // A refusal (not part of this call) will not change on retry.
+        const status = (fnError as any)?.context?.status;
+        if (status === 403) {
+          setCanRetry(false);
+          setError("You're not part of this call.");
+          setIsLoading(false);
+          return;
+        }
         throw new Error(fnError.message || 'Failed to get call token');
       }
 
@@ -82,33 +121,30 @@ export function LiveKitCallRoom({
         throw new Error(data?.error || 'Invalid response from call server');
       }
 
-      console.log('[LiveKit] Token acquired successfully');
+      connectedRef.current = false;
       setToken(data.token);
       setLivekitUrl(data.url);
-      setRetryCount(0);
+      setSession((s) => s + 1);
+      setIsLoading(false);
     } catch (err: any) {
       if (!mountedRef.current) return;
 
       const errorMsg = err.message || 'Failed to connect to call';
-      console.error(`[LiveKit] Token fetch failed (attempt ${attempt + 1}):`, errorMsg);
+      console.error(`[Call] Could not start (attempt ${attempt + 1}):`, errorMsg);
 
       if (attempt < MAX_TOKEN_RETRIES - 1) {
-        const delay = TOKEN_RETRY_DELAY * Math.pow(2, attempt);
-        console.log(`[LiveKit] Retrying in ${delay}ms...`);
         timeoutRef.current = setTimeout(() => {
           if (mountedRef.current) fetchToken(attempt + 1);
-        }, delay);
+        }, TOKEN_RETRY_DELAY * Math.pow(2, attempt));
         return;
       }
 
-      setError(errorMsg);
-      setRetryCount(attempt + 1);
-    } finally {
-      if (mountedRef.current) setIsLoading(false);
+      setError("Couldn't connect to the call.");
+      setIsRejoining(false);
+      setIsLoading(false);
     }
   }, [roomName, participantName]);
 
-  // Initial fetch
   useEffect(() => {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
@@ -116,24 +152,57 @@ export function LiveKitCallRoom({
   }, [fetchToken]);
 
   const handleRetry = useCallback(() => {
-    fetchedRef.current = false;
+    rejoinsRef.current = 0;
     setToken(null);
     setLivekitUrl(null);
     setError(null);
     fetchToken();
   }, [fetchToken]);
 
-  const handleRoomError = useCallback((err: Error) => {
-    console.error('[LiveKit] Room error:', err);
-    // Don't immediately show error for transient issues
-    if (err.message?.includes('signal') || err.message?.includes('websocket')) {
-      console.log('[LiveKit] Transient connection error, LiveKit will auto-reconnect');
-      return;
-    }
-    setError(err.message);
+  const handleConnected = useCallback(() => {
+    connectedRef.current = true;
+    setIsRejoining(false);
   }, []);
 
-  // Loading state
+  // The call only ends when someone hangs up. A dropped connection rejoins by itself.
+  const handleDisconnected = useCallback((reason?: DisconnectReason) => {
+    if (!mountedRef.current || reason === DisconnectReason.CLIENT_INITIATED) return;
+
+    if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
+      setCanRetry(false);
+      setToken(null);
+      setError('This call was opened on another device or tab.');
+      return;
+    }
+    if (reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.PARTICIPANT_REMOVED) {
+      onDisconnect();
+      return;
+    }
+
+    console.warn('[Call] Connection dropped, reason:', reason);
+    setToken(null);
+    if (rejoinsRef.current < MAX_AUTO_REJOINS) {
+      rejoinsRef.current += 1;
+      setIsRejoining(true);
+      fetchToken();
+    } else {
+      setError('The connection was lost.');
+    }
+  }, [fetchToken, onDisconnect]);
+
+  const handleRoomError = useCallback((err: Error) => {
+    console.error('[Call] Room error:', err);
+    // After connecting, the room recovers by itself; only a failed first connection is shown.
+    if (!connectedRef.current && err.name === 'ConnectionError') {
+      setToken(null);
+      setError("Couldn't connect to the call.");
+    }
+  }, []);
+
+  const handleDeviceFailure = useCallback(() => {
+    setDeviceProblem("Your microphone or camera is blocked. Allow it in your browser so others can hear and see you.");
+  }, []);
+
   if (isLoading) {
     return (
       <div className={cn("flex flex-col items-center justify-center h-full bg-background", className)}>
@@ -145,30 +214,33 @@ export function LiveKitCallRoom({
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </motion.div>
         <p className="mt-4 text-sm text-muted-foreground">
-          {retryCount > 0 ? `Retrying connection (${retryCount}/${MAX_TOKEN_RETRIES})...` : 'Connecting to call...'}
+          {isRejoining ? 'Connection dropped. Rejoining...' : 'Connecting to call...'}
         </p>
         <Button onClick={onDisconnect} variant="outline" size="sm" className="mt-4 rounded-full px-6 gap-2">
-          <PhoneOff className="w-4 h-4" /> Cancel
+          <PhoneOff className="w-4 h-4" /> {isRejoining ? 'Leave' : 'Cancel'}
         </Button>
       </div>
     );
   }
 
-  // Error state
   if (error || !token || !livekitUrl) {
     return (
-      <div className={cn("flex flex-col items-center justify-center h-full bg-background gap-4", className)}>
+      <div className={cn("flex flex-col items-center justify-center h-full bg-background gap-4 p-4", className)}>
         <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center">
           <WifiOff className="w-8 h-8 text-destructive" />
         </div>
         <p className="text-destructive text-sm font-medium text-center max-w-xs">{error || 'Connection failed'}</p>
-        <p className="text-xs text-muted-foreground text-center max-w-xs">
-          Check your internet connection and try again
-        </p>
+        {canRetry && (
+          <p className="text-xs text-muted-foreground text-center max-w-xs">
+            Check your internet connection and try again
+          </p>
+        )}
         <div className="flex gap-3">
-          <Button onClick={handleRetry} className="rounded-full px-6 gap-2">
-            <RefreshCw className="w-4 h-4" /> Retry
-          </Button>
+          {canRetry && (
+            <Button onClick={handleRetry} className="rounded-full px-6 gap-2">
+              <RefreshCw className="w-4 h-4" /> Rejoin
+            </Button>
+          )}
           <Button onClick={onDisconnect} variant="outline" className="rounded-full px-6">
             Leave
           </Button>
@@ -179,20 +251,19 @@ export function LiveKitCallRoom({
 
   return (
     <LiveKitRoom
+      key={session}
       token={token}
       serverUrl={livekitUrl}
       connect={true}
       audio={initialAudio}
       video={initialVideo}
-      onDisconnected={onDisconnect}
+      onConnected={handleConnected}
+      onDisconnected={handleDisconnected}
       onError={handleRoomError}
-      options={{
-        adaptiveStream: true,
-        dynacast: true,
-        disconnectOnPageLeave: false,
-      }}
+      onMediaDeviceFailure={handleDeviceFailure}
+      options={ROOM_OPTIONS}
       className={cn("h-full", className)}
-      style={{ 
+      style={{
         background: 'hsl(var(--background))',
         '--lk-bg': 'hsl(var(--background))',
         '--lk-bg2': 'hsl(var(--card))',
@@ -200,11 +271,11 @@ export function LiveKitCallRoom({
         '--lk-control-bar-background': 'hsl(var(--card))',
       } as React.CSSProperties}
     >
-      <CallUI 
-        onDisconnect={onDisconnect} 
-        pipMode={pipMode} 
-        isHost={isHost}
+      <CallUI
+        onDisconnect={onDisconnect}
+        pipMode={pipMode}
         initialVideo={initialVideo}
+        deviceProblem={deviceProblem}
       />
       <RoomAudioRenderer />
     </LiveKitRoom>
@@ -212,43 +283,39 @@ export function LiveKitCallRoom({
 }
 
 // Inner component that uses LiveKit hooks (must be inside LiveKitRoom)
-function CallUI({ 
-  onDisconnect, 
-  pipMode, 
-  isHost,
+function CallUI({
+  onDisconnect,
+  pipMode,
   initialVideo,
-}: { 
-  onDisconnect: () => void; 
-  pipMode: PiPMode; 
-  isHost: boolean;
+  deviceProblem,
+}: {
+  onDisconnect: () => void;
+  pipMode: PiPMode;
   initialVideo: boolean;
+  deviceProblem: string | null;
 }) {
   const room = useRoomContext();
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
+  const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(!initialVideo);
   const [isReconnecting, setIsReconnecting] = useState(false);
-  const durationRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    durationRef.current = setInterval(() => {
-      setCallDuration(d => d + 1);
-    }, 1000);
-    return () => {
-      if (durationRef.current) clearInterval(durationRef.current);
-    };
+    const timer = setInterval(() => setCallDuration((d) => d + 1), 1000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
     if (!room) return;
     const handleReconnecting = () => setIsReconnecting(true);
     const handleReconnected = () => setIsReconnecting(false);
-    
+
     room.on(RoomEvent.Reconnecting, handleReconnecting);
     room.on(RoomEvent.Reconnected, handleReconnected);
-    
+
     return () => {
       room.off(RoomEvent.Reconnecting, handleReconnecting);
       room.off(RoomEvent.Reconnected, handleReconnected);
@@ -272,7 +339,7 @@ function CallUI({
     try {
       await localParticipant.setMicrophoneEnabled(isMuted);
     } catch (err) {
-      console.error('[LiveKit] Failed to toggle mic:', err);
+      console.error('[Call] Failed to toggle mic:', err);
     }
   };
 
@@ -280,7 +347,7 @@ function CallUI({
     try {
       await localParticipant.setCameraEnabled(isCameraOff);
     } catch (err) {
-      console.error('[LiveKit] Failed to toggle camera:', err);
+      console.error('[Call] Failed to toggle camera:', err);
     }
   };
 
@@ -288,25 +355,29 @@ function CallUI({
     try {
       room.disconnect();
     } catch (err) {
-      console.error('[LiveKit] Error during disconnect:', err);
+      console.error('[Call] Error during disconnect:', err);
     }
     onDisconnect();
   };
 
-  const getInitials = (name: string) => {
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-  };
+  const getInitials = (name: string) => name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
 
-  const remoteParticipants = participants.filter(p => !p.isLocal);
+  // A person's camera picture, when it is on and reaching us.
+  const videoFor = (identity: string) =>
+    cameraTracks.find(
+      (t) =>
+        t.participant.identity === identity &&
+        isTrackReference(t) &&
+        !t.publication.isMuted &&
+        (t.participant.isLocal || t.publication.isSubscribed),
+    );
+
+  const remoteParticipants = participants.filter((p) => !p.isLocal);
   const isCompact = pipMode === 'mini' || pipMode === 'small';
+  const anyVideo = participants.some((p) => !!videoFor(p.identity));
 
   return (
     <div className="flex flex-col h-full relative overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-primary/[0.03] blur-[100px]" />
-        <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full bg-accent/[0.03] blur-[80px]" />
-      </div>
-
       <AnimatePresence>
         {isReconnecting && (
           <motion.div
@@ -321,13 +392,22 @@ function CallUI({
         )}
       </AnimatePresence>
 
+      {deviceProblem && (
+        <div className="relative z-20 bg-destructive/10 border-b border-destructive/20 px-4 py-2 text-center">
+          <span className="text-xs text-destructive font-medium">{deviceProblem}</span>
+        </div>
+      )}
+
+      {/* Browsers can block sound until a tap; this button only shows when that happens. */}
+      <StartAudio
+        label="Tap to turn on sound"
+        className="relative z-20 w-full bg-primary text-primary-foreground text-xs font-medium py-2"
+      />
+
       {!isCompact && (
         <div className="relative z-10 flex items-center justify-between px-4 py-2">
           <div className="flex items-center gap-2">
-            <div className={cn(
-              "w-2 h-2 rounded-full animate-pulse",
-              isReconnecting ? "bg-yellow-500" : "bg-green-500"
-            )} />
+            <div className={cn("w-2 h-2 rounded-full animate-pulse", isReconnecting ? "bg-yellow-500" : "bg-green-500")} />
             <span className="text-xs text-muted-foreground font-mono">{formatDuration(callDuration)}</span>
           </div>
           <span className="text-xs text-muted-foreground">
@@ -336,16 +416,21 @@ function CallUI({
         </div>
       )}
 
-      <div className="flex-1 flex items-center justify-center relative z-10 p-4">
-        <div className={cn(
-          "grid gap-4 w-full max-w-2xl",
-          participants.length <= 2 ? "grid-cols-1" : "grid-cols-2",
-        )}>
+      <div className="flex-1 min-h-0 flex items-center justify-center relative z-10 p-4 overflow-auto">
+        <div
+          className={cn(
+            "grid gap-3 w-full",
+            anyVideo ? "max-w-5xl" : "max-w-2xl",
+            participants.length <= 1 ? "grid-cols-1" : anyVideo ? "grid-cols-1 sm:grid-cols-2" : participants.length <= 2 ? "grid-cols-1" : "grid-cols-2",
+          )}
+        >
           <AnimatePresence mode="popLayout">
             {participants.map((participant) => {
               const isSpeaking = participant.isSpeaking;
               const name = participant.name || participant.identity || 'User';
               const hasMic = participant.isMicrophoneEnabled;
+              const video = videoFor(participant.identity);
+              const label = `${name}${participant.isLocal ? ' (You)' : ''}`;
 
               return (
                 <motion.div
@@ -354,50 +439,54 @@ function CallUI({
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.9 }}
+                  data-testid="call-tile"
                   className={cn(
-                    "relative flex flex-col items-center justify-center rounded-2xl p-6",
+                    "relative flex flex-col items-center justify-center rounded-2xl overflow-hidden",
                     "bg-card/50 backdrop-blur-sm border border-border/30",
                     isSpeaking && "ring-2 ring-primary/50",
-                    isCompact && "p-3"
+                    anyVideo ? "aspect-video" : isCompact ? "p-3" : "p-6",
                   )}
                 >
-                  {isSpeaking && (
-                    <motion.div
-                      className="absolute inset-0 rounded-2xl bg-primary/5"
-                      animate={{ opacity: [0.3, 0.6, 0.3] }}
-                      transition={{ duration: 1.5, repeat: Infinity }}
-                    />
-                  )}
-
-                  <div className="relative">
-                    <Avatar className={cn("border-2 border-border/50", isCompact ? "h-12 w-12" : "h-20 w-20")}>
-                      <AvatarFallback className={cn(
-                        "bg-primary/10 text-primary font-semibold",
-                        isCompact ? "text-sm" : "text-xl"
-                      )}>
-                        {getInitials(name)}
-                      </AvatarFallback>
-                    </Avatar>
-
-                    {isSpeaking && (
-                      <motion.div
-                        className="absolute inset-[-4px] rounded-full border-2 border-primary/60"
-                        animate={{ scale: [1, 1.15, 1], opacity: [0.6, 0.2, 0.6] }}
-                        transition={{ duration: 1.2, repeat: Infinity }}
+                  {video && isTrackReference(video) ? (
+                    <>
+                      <VideoTrack
+                        trackRef={video}
+                        className="absolute inset-0 w-full h-full object-cover"
+                        style={participant.isLocal ? { transform: 'scaleX(-1)' } : undefined}
                       />
-                    )}
-
-                    {!hasMic && (
-                      <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-destructive rounded-full flex items-center justify-center">
-                        <MicOff className="w-3 h-3 text-white" />
+                      <div className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-gradient-to-t from-black/70 to-transparent flex items-center gap-1.5">
+                        {!hasMic && <MicOff className="w-3 h-3 text-red-400" />}
+                        <span className="text-xs text-white font-medium truncate">{label}</span>
                       </div>
-                    )}
-                  </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Avatar className={cn("border-2 border-border/50", isCompact ? "h-12 w-12" : "h-20 w-20")}>
+                          <AvatarFallback className={cn("bg-primary/10 text-primary font-semibold", isCompact ? "text-sm" : "text-xl")}>
+                            {getInitials(name)}
+                          </AvatarFallback>
+                        </Avatar>
 
-                  {!isCompact && (
-                    <p className="mt-3 text-sm font-medium text-foreground/80 truncate max-w-[120px]">
-                      {name}{participant.isLocal ? ' (You)' : ''}
-                    </p>
+                        {isSpeaking && (
+                          <motion.div
+                            className="absolute inset-[-4px] rounded-full border-2 border-primary/60"
+                            animate={{ scale: [1, 1.15, 1], opacity: [0.6, 0.2, 0.6] }}
+                            transition={{ duration: 1.2, repeat: Infinity }}
+                          />
+                        )}
+
+                        {!hasMic && (
+                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-destructive rounded-full flex items-center justify-center">
+                            <MicOff className="w-3 h-3 text-white" />
+                          </div>
+                        )}
+                      </div>
+
+                      {!isCompact && (
+                        <p className="mt-3 text-sm font-medium text-foreground/80 truncate max-w-[160px]">{label}</p>
+                      )}
+                    </>
                   )}
                 </motion.div>
               );
@@ -405,38 +494,26 @@ function CallUI({
           </AnimatePresence>
 
           {remoteParticipants.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="flex flex-col items-center justify-center p-6 text-center"
-            >
-              <motion.div
-                animate={{ scale: [1, 1.1, 1] }}
-                transition={{ duration: 2, repeat: Infinity }}
-                className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mb-3"
-              >
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center p-6 text-center">
+              <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
                 <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-              </motion.div>
+              </div>
               <p className="text-sm text-muted-foreground">Waiting for others to join...</p>
             </motion.div>
           )}
         </div>
       </div>
 
-      <div className={cn(
-        "relative z-10 flex items-center justify-center gap-4 pb-6 pt-3",
-        isCompact && "pb-3 pt-2 gap-3"
-      )}>
+      <div className={cn("relative z-10 flex items-center justify-center gap-4 pb-6 pt-3", isCompact && "pb-3 pt-2 gap-3")}>
         <Button
           onClick={handleToggleMute}
           variant="outline"
           size="icon"
+          aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
           className={cn(
             "rounded-full transition-all",
             isCompact ? "h-10 w-10" : "h-14 w-14",
-            isMuted 
-              ? "bg-muted/80 text-muted-foreground border-border/50" 
-              : "bg-card/80 text-foreground border-border/30 hover:bg-card"
+            isMuted ? "bg-muted/80 text-muted-foreground border-border/50" : "bg-card/80 text-foreground border-border/30 hover:bg-card",
           )}
         >
           {isMuted ? <MicOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} /> : <Mic className={isCompact ? "w-4 h-4" : "w-5 h-5"} />}
@@ -446,12 +523,11 @@ function CallUI({
           onClick={handleToggleCamera}
           variant="outline"
           size="icon"
+          aria-label={isCameraOff ? 'Turn camera on' : 'Turn camera off'}
           className={cn(
             "rounded-full transition-all",
             isCompact ? "h-10 w-10" : "h-14 w-14",
-            isCameraOff 
-              ? "bg-muted/80 text-muted-foreground border-border/50" 
-              : "bg-card/80 text-foreground border-border/30 hover:bg-card"
+            isCameraOff ? "bg-muted/80 text-muted-foreground border-border/50" : "bg-card/80 text-foreground border-border/30 hover:bg-card",
           )}
         >
           {isCameraOff ? <VideoOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} /> : <Video className={isCompact ? "w-4 h-4" : "w-5 h-5"} />}
@@ -460,10 +536,8 @@ function CallUI({
         <Button
           onClick={handleEndCall}
           size="icon"
-          className={cn(
-            "rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20",
-            isCompact ? "h-10 w-10" : "h-14 w-14"
-          )}
+          aria-label="End call"
+          className={cn("rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20", isCompact ? "h-10 w-10" : "h-14 w-14")}
         >
           <PhoneOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} />
         </Button>
