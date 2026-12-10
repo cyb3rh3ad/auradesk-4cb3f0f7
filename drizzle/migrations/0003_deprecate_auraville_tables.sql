@@ -1,0 +1,2 @@
+COMMENT ON TABLE public.spatial_profiles IS 'DEPRECATED: AuraVille was removed from the app. Not used; safe to drop once the published app no longer reads it.';
+COMMENT ON TABLE public.house_furniture IS 'DEPRECATED: AuraVille was removed from the app. Not used; safe to drop once the published app no longer reads it.';
