@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { Capacitor } from '@capacitor/core';
+import { madeWithPushKey, pushKeyBytes } from '@/lib/pushKey';
 
 class WebPushService {
   private vapidPublicKey: string | null = null;
@@ -41,8 +42,23 @@ class WebPushService {
 
       this.subscription = await (registration as any).pushManager.getSubscription();
 
+      // A sign-up made with a replaced key can no longer be reached: renew it.
+      // Permission is already granted, so the browser does not ask again.
+      if (
+        this.subscription &&
+        !madeWithPushKey(this.subscription.options?.applicationServerKey, this.vapidPublicKey!)
+      ) {
+        await this.subscription.unsubscribe();
+        this.subscription = null;
+        if (Notification.permission === 'granted') {
+          this.subscription = await (registration as any).pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: pushKeyBytes(this.vapidPublicKey!),
+          });
+        }
+      }
+
       if (this.subscription) {
-        console.log('[WebPush] Existing subscription found, syncing to DB');
         await this.saveSubscription(this.subscription);
       }
 
@@ -69,7 +85,7 @@ class WebPushService {
       if (permission !== 'granted') return false;
 
       const registration = await navigator.serviceWorker.ready;
-      const applicationServerKey = this.urlBase64ToUint8Array(this.vapidPublicKey!);
+      const applicationServerKey = pushKeyBytes(this.vapidPublicKey!);
 
       // Unsubscribe existing to force fresh subscription
       const existing = await (registration as any).pushManager.getSubscription();
@@ -186,17 +202,6 @@ class WebPushService {
   getPermissionState(): NotificationPermission | 'unsupported' {
     if (!this.isSupported()) return 'unsupported';
     return Notification.permission;
-  }
-
-  private urlBase64ToUint8Array(base64String: string): Uint8Array {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const rawData = atob(base64);
-    const outputArray = new Uint8Array(rawData.length);
-    for (let i = 0; i < rawData.length; i++) {
-      outputArray[i] = rawData.charCodeAt(i);
-    }
-    return outputArray;
   }
 }
 

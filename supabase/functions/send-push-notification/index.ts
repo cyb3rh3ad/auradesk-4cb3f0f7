@@ -469,8 +469,8 @@ serve(async (req) => {
             } else {
               webFail++;
               if (result.error) errors.push(result.error);
-              // Remove expired/invalid subscriptions (410 Gone)
-              if (result.error?.startsWith("410") || result.error?.startsWith("404")) {
+              // Remove sign-ups that are gone (410/404) or were made with a replaced key (403)
+              if (/^(410|404|403)/.test(result.error ?? "")) {
                 await supabase.from("web_push_subscriptions").delete().eq("id", sub.id);
               }
             }

@@ -30,6 +30,9 @@
 - Chat and channel history load in pages of `MESSAGE_PAGE_SIZE`, newest first, with "Load older messages". Why: fixed caps hid messages.
 - Scheduled messages are delivered by a `pg_cron` job that a trigger arms on insert and that unschedules itself when nothing is waiting. Why: no polling cost while idle.
 
+## Push notifications
+- To replace the web push key pair, delete both `vapid_*` rows in `app_config` and all `web_push_subscriptions`, then call `web-push-vapid` once; browsers renew themselves via `madeWithPushKey` in `src/lib/pushKey.ts`. Why: sign-ups are tied to the key they were made with.
+
 ## Build
 - The service worker never caches backend responses. Why: stale and cross-account data.
 - Build tools (Electron, Capacitor CLI, PWA plugin) stay in devDependencies, and all `@capacitor/*` packages stay on the same major. Why: scan noise and broken phone builds.
