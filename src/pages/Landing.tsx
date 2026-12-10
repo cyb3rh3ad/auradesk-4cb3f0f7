@@ -25,7 +25,6 @@ import {
   Info,
   Vote,
   FileSignature,
-  Gamepad2,
   Heart,
   X,
 } from "lucide-react";
@@ -79,13 +78,6 @@ const Landing = () => {
   ];
 
   const uniqueFeatures = [
-    {
-      icon: Gamepad2,
-      title: "AuraVille",
-      description: "A 2D spatial world where your team hangs out. Walk up to someone to start talking. Visit their house. It's like being in the same room — but from anywhere.",
-      gradient: "from-[hsl(280,70%,55%)] to-[hsl(180,80%,50%)]",
-      tag: "Only in AuraDesk",
-    },
     {
       icon: Vote,
       title: "Decision Rooms",
@@ -144,7 +136,6 @@ const Landing = () => {
 
   const comparisonPoints = [
     { feature: "Voice channels", auradesk: true, teams: false, slack: false },
-    { feature: "Spatial 2D world", auradesk: true, teams: false, slack: false },
     { feature: "Decision rooms", auradesk: true, teams: false, slack: false },
     { feature: "Verified promises", auradesk: true, teams: false, slack: false },
     { feature: "Built-in AI", auradesk: true, teams: "Paid add-on", slack: "Paid add-on" },
@@ -228,12 +219,12 @@ const Landing = () => {
             </div>
 
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight">
-              Your crew's{" "}
-              <span className="text-cosmic-glow">online clubhouse</span>
+              The workspace that{" "}
+              <span className="text-cosmic-glow">doesn't suck</span>
             </h1>
 
             <p className="text-lg md:text-xl lg:text-2xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-              A little pixel village where your team actually hangs out. Walk up to someone and just talk — with chat, calls and decisions built in, and no enterprise price tag.
+              Chat, calls, meetings, AI and real team decisions — without the enterprise price tag or the 200-page admin guide.
             </p>
 
             {/* Anti-features bar */}

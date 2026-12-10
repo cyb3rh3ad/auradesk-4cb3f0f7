@@ -49,7 +49,6 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const ElectronCall = lazy(() => import("./pages/ElectronCall"));
 const FocusRoom = lazy(() => import("./pages/FocusRoom"));
-const AuraVille = lazy(() => import("./pages/AuraVille"));
 const Join = lazy(() => import("./pages/Join"));
 
 // Route loading fallback
@@ -168,7 +167,7 @@ const AppLayout = memo(({ children }: { children: React.ReactNode }) => {
   const isElectron = isElectronApp();
   const location = useLocation();
   
-  const selfManagedPages = ['/chat', '/teams', '/ai', '/focus', '/auraville'];
+  const selfManagedPages = ['/chat', '/teams', '/ai', '/focus'];
   const isSelfManagedPage = selfManagedPages.some(p => location.pathname.startsWith(p));
   
   return (
@@ -270,7 +269,6 @@ const App = () => {
                                 <Route path="/ai" element={<AI />} />
                                 <Route path="/ai-settings" element={<AISettings />} />
                                 <Route path="/focus" element={<FocusRoom />} />
-                                <Route path="/auraville" element={<AuraVille />} />
                                 <Route path="/settings" element={<Settings />} />
                                 <Route path="/subscription" element={<Subscription />} />
                                 <Route path="/admin" element={<Admin />} />
