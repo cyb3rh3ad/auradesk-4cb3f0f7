@@ -36,3 +36,6 @@
 ## Build
 - The service worker never caches backend responses. Why: stale and cross-account data.
 - Build tools (Electron, Capacitor CLI, PWA plugin) stay in devDependencies, and all `@capacitor/*` packages stay on the same major. Why: scan noise and broken phone builds.
+
+## Home
+- Home reuses the existing chat, unread, team and meeting hooks; agenda selection is in `src/lib/dashboard.ts`, and team shortcuts use `/teams?team=<id>` resolved against the user's loaded teams. Why: actionable activity without duplicate feeds or a separate access path.

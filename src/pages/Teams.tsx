@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTeams, Team } from '@/hooks/useTeams';
 import { useFriends, Friend } from '@/hooks/useFriends';
 import { useTeamChannels, TeamChannel } from '@/hooks/useTeamChannels';
@@ -23,6 +24,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 
 const Teams = () => {
   const isMobile = useIsMobile();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { teams, loading, createTeam, addMember, refetch } = useTeams();
   const { friends, loading: friendsLoading } = useFriends();
   const [createOpen, setCreateOpen] = useState(false);
@@ -38,6 +40,21 @@ const Teams = () => {
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
   const [selectedFriends, setSelectedFriends] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const teamId = searchParams.get('team');
+    if (!teamId || loading) return;
+    const team = teams.find(item => item.id === teamId);
+    if (team) {
+      setSelectedTeam(team);
+      setSelectedChannel(null);
+      setShowDecisions(false);
+      setShowPromises(false);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('team');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, teams, loading]);
   
   const toggleFriend = (friendId: string) => {
     setSelectedFriends(prev => {

@@ -1,287 +1,173 @@
-import { useState, useEffect } from "react";
-import { Calendar, Users, MessageSquare, Zap, ArrowUpRight, Clock, Video, Mail } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useNavigate } from "react-router-dom";
-import { useMeetings } from "@/hooks/useMeetings";
-import { useRecentContacts } from "@/hooks/useRecentContacts";
-import { useTeams } from "@/hooks/useTeams";
-import { useConversations } from "@/hooks/useConversations";
-import { useUnreadMessages } from "@/hooks/useUnreadMessages";
-import { usePresenceContext } from "@/contexts/PresenceContext";
-import { PresenceIndicator } from "@/components/PresenceIndicator";
-import { format, formatDistanceToNow } from "date-fns";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-
-import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
-import { PageHeader, AnimatedCard, StaggeredList } from "@/components/PageTransition";
-import { QuickActions } from "@/components/dashboard/QuickActions";
-import { LiveTeamPulse } from "@/components/dashboard/LiveTeamPulse";
-import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
+import { useEffect, useState } from 'react';
+import { ArrowRight, Calendar, CheckCheck, Clock, Home, MessageSquare, RefreshCw, Search, Users, Video, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { format, formatDistanceToNow, isToday, isTomorrow } from 'date-fns';
+import { useAuth } from '@/contexts/AuthContext';
+import { useMeetings } from '@/hooks/useMeetings';
+import { useTeams } from '@/hooks/useTeams';
+import { useConversations } from '@/hooks/useConversations';
+import { useUnreadMessages } from '@/hooks/useUnreadMessages';
+import { usePresenceContext } from '@/contexts/PresenceContext';
+import { PresenceIndicator } from '@/components/PresenceIndicator';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { QuickActions } from '@/components/dashboard/QuickActions';
+import { conversationDetails, homeAgenda } from '@/lib/dashboard';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
-  const { meetings, refetch: refetchMeetings } = useMeetings();
-  const { contacts, loading: contactsLoading, refetch: refetchContacts } = useRecentContacts(5);
-  const { teams } = useTeams();
-  const { conversations } = useConversations();
-  const { totalUnread } = useUnreadMessages();
+  const { user } = useAuth();
+  const { meetings, loading: meetingsLoading, refetch: refetchMeetings } = useMeetings();
+  const { teams, loading: teamsLoading, refetch: refetchTeams } = useTeams();
+  const { conversations, loading: chatsLoading, refetch: refetchChats } = useConversations();
+  const { totalUnread, getUnreadCount, refetch: refetchUnread } = useUnreadMessages();
   const { getStatus } = usePresenceContext();
-  
-  const handleRefresh = async () => {
-    await Promise.all([refetchMeetings(), refetchContacts()]);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('recent');
+  const [refreshing, setRefreshing] = useState(false);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const agenda = homeAgenda(meetings, now);
+  const unreadChats = conversations.filter(chat => getUnreadCount(chat.id) > 0).length;
+  const matchingChats = conversations.filter(chat => {
+    const details = conversationDetails(chat, user?.id);
+    return (filter !== 'unread' || getUnreadCount(chat.id) > 0) &&
+      `${details.name} ${details.preview}`.toLowerCase().includes(query.trim().toLowerCase());
+  });
+  const visibleChats = matchingChats.slice(0, 6);
+  const nextMeeting = agenda[0];
+  const todayCount = agenda.filter(meeting => isToday(new Date(meeting.scheduled_at))).length;
+
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await Promise.all([refetchMeetings(), refetchTeams(), refetchChats(), refetchUnread()]);
+      setNow(Date.now());
+    } catch {
+      toast.error('Could not refresh everything. Please try again.');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
-  // Get the next upcoming meeting
-  const upcomingMeeting = meetings
-    ?.filter(m => new Date(m.scheduled_at) > new Date())
-    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0];
-  
-  const upcomingMeetingsCount = meetings?.filter(m => new Date(m.scheduled_at) > new Date()).length || 0;
+  return (
+    <div className="mx-auto max-w-7xl space-y-7 p-4 pb-8 md:p-8">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs font-medium uppercase text-muted-foreground">{format(new Date(now), 'EEEE, MMMM d')}</p>
+          <h1 className="flex items-center gap-2 text-2xl font-bold md:text-3xl"><Home className="h-6 w-6 text-primary" />Your home</h1>
+          <p className="text-sm text-muted-foreground">{unreadChats > 0 ? `${unreadChats} conversation${unreadChats === 1 ? '' : 's'} waiting for you.` : 'A little room to catch up.'}</p>
+        </div>
+        <Button variant="outline" size="icon" aria-label="Refresh home" title="Refresh home" onClick={refresh} disabled={refreshing}>
+          <RefreshCw className={cn(refreshing && 'animate-spin')} />
+        </Button>
+      </header>
 
-  const stats = [
-    { 
-      title: "Active Teams", 
-      value: String(teams.length), 
-      change: `${teams.length} team${teams.length !== 1 ? 's' : ''} joined`, 
-      icon: Users,
-      gradientFrom: "from-gradient-blue",
-      gradientTo: "to-gradient-blue-end",
-      path: "/teams"
-    },
-    { 
-      title: "Conversations", 
-      value: String(conversations.length), 
-      change: `${conversations.length} active chat${conversations.length !== 1 ? 's' : ''}`, 
-      icon: MessageSquare,
-      gradientFrom: "from-gradient-purple",
-      gradientTo: "to-gradient-purple-end",
-      path: "/chat"
-    },
-    { 
-      title: "Meetings", 
-      value: String(meetings?.length || 0), 
-      change: `${upcomingMeetingsCount} upcoming`, 
-      icon: Calendar,
-      gradientFrom: "from-gradient-orange",
-      gradientTo: "to-gradient-orange-end",
-      path: "/meetings"
-    },
-    { 
-      title: "Unread Messages", 
-      value: String(totalUnread), 
-      change: totalUnread > 0 ? `${totalUnread} waiting` : 'All caught up', 
-      icon: Mail,
-      gradientFrom: "from-gradient-indigo",
-      gradientTo: "to-gradient-indigo-end",
-      path: "/chat"
-    },
-  ];
-
-  const content = (
-    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
-      <PageHeader
-        pageId="dashboard"
-        icon={<Zap className="w-5 h-5 md:w-6 md:h-6 text-primary" />}
-        title="Welcome to AuraDesk"
-        subtitle="Your intelligent collaboration workspace"
-      />
-
-      {/* Quick Actions */}
       <QuickActions />
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3 md:gap-6">
-        {stats.map((stat, i) => (
-          <AnimatedCard
-            key={i}
-            index={i}
-            className={cn(
-              "relative overflow-hidden border-border/50 bg-card/50 backdrop-blur-sm transition-all duration-300 group touch-feedback rounded-xl",
-              stat.path && 'cursor-pointer',
-              "hover:shadow-2xl hover:shadow-primary/10"
-            )}
-            onClick={() => stat.path && navigate(stat.path)}
-          >
-            <Card className="border-0 bg-transparent shadow-none">
-              <div className={`absolute inset-0 bg-gradient-to-br ${stat.gradientFrom} ${stat.gradientTo} opacity-0 group-hover:opacity-5 transition-opacity duration-300`} />
-              <div className={`absolute top-0 right-0 w-24 md:w-32 h-24 md:h-32 bg-gradient-to-br ${stat.gradientFrom} ${stat.gradientTo} opacity-5 rounded-full blur-2xl`} />
-              
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 md:p-6 md:pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium">{stat.title}</CardTitle>
-                <motion.div 
-                  className={`p-1.5 md:p-2 rounded-lg md:rounded-xl bg-gradient-to-br ${stat.gradientFrom} ${stat.gradientTo} shadow-lg`}
-                  whileHover={{ scale: 1.1, rotate: 5 }}
-                  whileTap={{ scale: 0.95 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                >
-                  <stat.icon className="h-3 w-3 md:h-4 md:w-4 text-primary-foreground" />
-                </motion.div>
-              </CardHeader>
-              <CardContent className="p-3 pt-0 md:p-6 md:pt-0">
-                <motion.div 
-                  className="text-2xl md:text-3xl font-bold mb-1"
-                  initial={{ opacity: 0, scale: 0.5 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: i * 0.1 + 0.2, type: "spring", stiffness: 300 }}
-                >
-                  {stat.value}
-                </motion.div>
-                <p className="text-[10px] md:text-xs text-muted-foreground flex items-center gap-1">
-                  <ArrowUpRight className="w-2.5 h-2.5 md:w-3 md:h-3" />
-                  <span className="line-clamp-1">{stat.change}</span>
-                </p>
-              </CardContent>
-            </Card>
-          </AnimatedCard>
+      <div className="grid grid-cols-3 divide-x divide-border border-y border-border py-4">
+        {[
+          { label: 'Unread messages', value: totalUnread, icon: MessageSquare, path: '/chat' },
+          { label: 'Meetings today', value: todayCount, icon: Calendar, path: '/meetings' },
+          { label: 'Your teams', value: teams.length, icon: Users, path: '/teams' },
+        ].map(item => (
+          <Button key={item.label} variant="ghost" onClick={() => item.label === 'Unread messages' ? setFilter('unread') : navigate(item.path)} className="h-auto min-w-0 flex-col gap-1 whitespace-normal rounded-none px-2 py-2 hover:bg-muted hover:text-foreground">
+            <span className="flex items-center gap-2"><item.icon className="text-muted-foreground" /><span className="text-2xl font-semibold">{(chatsLoading || meetingsLoading || teamsLoading) ? '—' : item.value}</span></span>
+            <span className="text-center text-xs text-muted-foreground sm:text-sm">{item.label}</span>
+          </Button>
         ))}
-
-        {/* Upcoming Meeting Card */}
-        <AnimatedCard
-          index={3}
-          className="relative overflow-hidden border-border/50 bg-card/50 backdrop-blur-sm transition-all duration-300 group cursor-pointer touch-feedback rounded-xl hover:shadow-2xl hover:shadow-primary/10"
-          onClick={() => navigate('/meetings')}
-        >
-          <Card className="border-0 bg-transparent shadow-none">
-            <div className="absolute inset-0 bg-gradient-to-br from-gradient-green to-gradient-green-end opacity-0 group-hover:opacity-5 transition-opacity duration-300" />
-            <div className="absolute top-0 right-0 w-24 md:w-32 h-24 md:h-32 bg-gradient-to-br from-gradient-green to-gradient-green-end opacity-5 rounded-full blur-2xl" />
-            
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 md:p-6 md:pb-2">
-              <CardTitle className="text-xs md:text-sm font-medium">Next Meeting</CardTitle>
-              <motion.div 
-                className="p-1.5 md:p-2 rounded-lg md:rounded-xl bg-gradient-to-br from-gradient-green to-gradient-green-end shadow-lg"
-                whileHover={{ scale: 1.1, rotate: 5 }}
-                whileTap={{ scale: 0.95 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
-              >
-                <Video className="h-3 w-3 md:h-4 md:w-4 text-primary-foreground" />
-              </motion.div>
-            </CardHeader>
-            <CardContent className="p-3 pt-0 md:p-6 md:pt-0">
-              {upcomingMeeting ? (
-                <>
-                  <div className="text-base md:text-lg font-bold mb-1 line-clamp-1">{upcomingMeeting.title}</div>
-                  <p className="text-[10px] md:text-xs text-muted-foreground flex items-center gap-1 mb-0.5 md:mb-1">
-                    <Clock className="w-2.5 h-2.5 md:w-3 md:h-3" />
-                    {format(new Date(upcomingMeeting.scheduled_at), 'MMM d, h:mm a')}
-                  </p>
-                  {upcomingMeeting.duration_minutes && (
-                    <p className="text-[10px] md:text-xs text-muted-foreground">
-                      Duration: {upcomingMeeting.duration_minutes} min
-                    </p>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className="text-xl md:text-2xl font-bold mb-1">No meetings</div>
-                  <p className="text-[10px] md:text-xs text-muted-foreground">
-                    Schedule your next meeting
-                  </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </AnimatedCard>
       </div>
 
-      {/* Live Team Pulse */}
-      <LiveTeamPulse />
+      {nextMeeting && !meetingsLoading && (
+        <section aria-label="Next meeting" className="flex flex-col justify-between gap-4 border-l-2 border-primary bg-primary/5 px-4 py-4 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <p className="mb-1 flex items-center gap-2 text-xs font-medium text-primary"><Video className="h-4 w-4" />{Date.parse(nextMeeting.scheduled_at) <= now ? 'Happening now' : 'Up next'}</p>
+            <h2 className="break-words font-semibold">{nextMeeting.title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{format(new Date(nextMeeting.scheduled_at), 'MMM d · h:mm a')} · {nextMeeting.duration_minutes} min{nextMeeting.team_name ? ` · ${nextMeeting.team_name}` : ''}</p>
+          </div>
+          <Button className="shrink-0" onClick={() => navigate(`/meetings?room=${nextMeeting.id}`)}><Video />Join meeting</Button>
+        </section>
+      )}
 
-      {/* Activity Feed */}
-      <ActivityFeed />
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section aria-labelledby="conversations-heading" className="min-w-0 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="conversations-heading" className="text-lg font-semibold">Conversations</h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/chat')}>All chats<ArrowRight /></Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Tabs value={filter} onValueChange={setFilter}>
+              <TabsList aria-label="Conversation filter">
+                <TabsTrigger value="recent">Recent</TabsTrigger>
+                <TabsTrigger value="unread">Unread{unreadChats > 0 && <span className="ml-1.5 text-xs">{unreadChats}</span>}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="relative min-w-0 flex-1 basis-40">
+              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input aria-label="Search home conversations" placeholder="Search conversations…" value={query} onChange={event => setQuery(event.target.value)} className="pl-9 pr-10" />
+              {query && <Button variant="ghost" size="icon" className="absolute right-0 top-0" aria-label="Clear search" onClick={() => setQuery('')}><X /></Button>}
+            </div>
+          </div>
+          <div className="min-h-40 divide-y divide-border/60">
+            {chatsLoading ? Array.from({ length: 3 }, (_, i) => <div key={i} className="flex gap-3 py-4"><Skeleton className="h-10 w-10 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-3 w-2/3" /></div></div>) : visibleChats.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 py-10 text-center">
+                {filter === 'unread' && !query ? <CheckCheck className="h-7 w-7 text-primary" /> : <MessageSquare className="h-7 w-7 text-muted-foreground" />}
+                <p className="font-medium">{query ? 'No matching conversations' : filter === 'unread' ? 'All caught up' : 'No conversations yet'}</p>
+                <Button variant="outline" onClick={() => query || filter === 'unread' ? (setQuery(''), setFilter('recent')) : navigate('/chat')}>{query || filter === 'unread' ? 'Show recent chats' : 'Open chats'}</Button>
+              </div>
+            ) : visibleChats.map(chat => {
+              const details = conversationDetails(chat, user?.id);
+              const unread = getUnreadCount(chat.id);
+              const timestamp = chat.last_message?.created_at || chat.updated_at;
+              return (
+                <Button key={chat.id} variant="ghost" aria-label={`Open conversation with ${details.name}`} onClick={() => navigate(`/chat?conversation=${chat.id}`)} className="h-auto w-full justify-start gap-3 whitespace-normal rounded-md px-2 py-4 text-left hover:bg-muted hover:text-foreground">
+                  <div className="relative shrink-0">
+                    <Avatar className="h-10 w-10"><AvatarImage src={details.avatar} /><AvatarFallback className="bg-secondary text-secondary-foreground">{chat.is_group ? <Users className="h-4 w-4" /> : details.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                    {details.userId && <span className="absolute -bottom-0.5 -right-0.5"><PresenceIndicator status={getStatus(details.userId)} size="sm" /></span>}
+                  </div>
+                  <div className="min-w-0 flex-1"><p className="truncate font-semibold">{details.name}</p><p className={cn('mt-1 truncate text-xs text-muted-foreground', unread > 0 && 'font-medium text-foreground')}>{chat.last_message?.sender_id === user?.id && 'You: '}{details.preview}</p></div>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5"><span className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(timestamp), { addSuffix: true })}</span>{unread > 0 && <Badge className="px-2 py-0 text-xs">{unread}</Badge>}</div>
+                </Button>
+              );
+            })}
+          </div>
+          {matchingChats.length > 6 && <Button variant="link" className="px-0" onClick={() => navigate('/chat')}>See all {conversations.length} conversations<ArrowRight /></Button>}
+        </section>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3, type: "spring", stiffness: 300, damping: 25 }}
-      >
-        <Card className="border-border/50 bg-card/50 backdrop-blur-sm hover:shadow-xl hover:shadow-primary/5 transition-all duration-300">
-          <CardHeader className="border-b border-border/50">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-xl">Recent Contacts</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="space-y-1">
-              {contactsLoading ? (
-                <div className="space-y-1">
-                  {[1,2,3].map(i => (
-                    <div key={i} className="flex items-center gap-4 p-4 rounded-xl animate-pulse">
-                      <div className="w-12 h-12 rounded-2xl bg-muted shrink-0" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-3.5 bg-muted rounded w-28" />
-                        <div className="h-2.5 bg-muted/70 rounded w-20" />
-                      </div>
-                      <div className="h-6 bg-muted/50 rounded-full w-16" />
-                    </div>
-                  ))}
-                </div>
-              ) : contacts.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>No recent contacts yet.</p>
-                  <p className="text-sm mt-1">Start chatting with friends to see them here!</p>
-                </div>
-              ) : (
-                contacts.map((contact, i) => {
-                  const gradientClasses = [
-                    "from-gradient-blue to-gradient-blue-end",
-                    "from-gradient-purple to-gradient-purple-end",
-                    "from-gradient-orange to-gradient-orange-end",
-                    "from-gradient-green to-gradient-green-end",
-                    "from-gradient-indigo to-gradient-indigo-end",
-                  ];
-                  const initials = contact.full_name 
-                    ? contact.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-                    : contact.username?.slice(0, 2).toUpperCase() || contact.email.slice(0, 2).toUpperCase();
-                  
-                  return (
-                    <motion.div 
-                      key={contact.id}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 + 0.4, type: "spring", stiffness: 300 }}
-                      whileHover={{ x: 4 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => navigate(contact.conversation_id ? `/chat?conversation=${contact.conversation_id}` : '/chat')}
-                      className="flex items-center justify-between p-4 rounded-xl hover:bg-accent/5 transition-all duration-200 group border border-transparent hover:border-border/50 cursor-pointer"
-                    >
-                      <div className="flex items-center space-x-4">
-                        <motion.div
-                          whileHover={{ scale: 1.1 }}
-                          transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                          className="relative"
-                        >
-                          <Avatar className="w-12 h-12 rounded-2xl shadow-lg">
-                            <AvatarImage src={contact.avatar_url || undefined} />
-                            <AvatarFallback className={`rounded-2xl bg-gradient-to-br ${gradientClasses[i % gradientClasses.length]} text-primary-foreground font-semibold`}>
-                              {initials}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="absolute -bottom-0.5 -right-0.5">
-                            <PresenceIndicator status={getStatus(contact.id)} size="md" />
-                          </span>
-                        </motion.div>
-                        <div>
-                          <p className="text-sm font-semibold">{contact.full_name || contact.username || contact.email}</p>
-                          {contact.username && <p className="text-xs text-muted-foreground">@{contact.username}</p>}
-                        </div>
-                      </div>
-                      <span className="text-xs text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-full">
-                        {formatDistanceToNow(new Date(contact.last_message_at), { addSuffix: true })}
-                      </span>
-                    </motion.div>
-                  );
-                })
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+        <div className="min-w-0 space-y-8">
+          <section aria-labelledby="agenda-heading" className="space-y-3">
+            <div className="flex items-center justify-between gap-2"><h2 id="agenda-heading" className="text-lg font-semibold">Your agenda</h2><Button variant="ghost" size="sm" onClick={() => navigate('/meetings')}>View all<ArrowRight /></Button></div>
+            {meetingsLoading ? <Skeleton className="h-24 w-full" /> : agenda.length === 0 ? <div className="space-y-3 border-y border-border py-5"><p className="text-sm text-muted-foreground">Nothing scheduled.</p><Button variant="outline" size="sm" onClick={() => navigate('/meetings')}><Calendar />Open meetings</Button></div> : (
+              <div className="divide-y divide-border/60">{agenda.slice(0, 3).map(meeting => {
+                const date = new Date(meeting.scheduled_at);
+                return <div key={meeting.id} className="flex items-center gap-3 py-3">
+                  <div className="flex w-12 shrink-0 flex-col items-center rounded-md bg-secondary py-2"><span className="text-xs uppercase text-muted-foreground">{format(date, 'MMM')}</span><span className="text-lg font-semibold">{format(date, 'd')}</span></div>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{meeting.title}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3 w-3" />{isToday(date) ? 'Today' : isTomorrow(date) ? 'Tomorrow' : format(date, 'EEE')} · {format(date, 'h:mm a')}</p></div>
+                  <Button variant="outline" size="icon" aria-label={`Join ${meeting.title}`} title={`Join ${meeting.title}`} onClick={() => navigate(`/meetings?room=${meeting.id}`)}><Video /></Button>
+                </div>;
+              })}</div>
+            )}
+          </section>
+          <section aria-labelledby="teams-heading" className="space-y-3">
+            <div className="flex items-center justify-between gap-2"><h2 id="teams-heading" className="text-lg font-semibold">Your teams</h2><Button variant="ghost" size="sm" onClick={() => navigate('/teams')}>View all<ArrowRight /></Button></div>
+            {teamsLoading ? <Skeleton className="h-24 w-full" /> : teams.length === 0 ? <div className="space-y-3 border-y border-border py-5"><p className="text-sm text-muted-foreground">No teams yet.</p><Button variant="outline" size="sm" onClick={() => navigate('/teams')}><Users />Find your people</Button></div> : <div className="divide-y divide-border/60">{teams.slice(0, 4).map(team => <Button key={team.id} variant="ghost" aria-label={`Open team ${team.name}`} onClick={() => navigate(`/teams?team=${team.id}`)} className="h-auto w-full justify-start gap-3 whitespace-normal px-2 py-3 text-left hover:bg-muted hover:text-foreground"><Avatar className="h-9 w-9 rounded-md"><AvatarImage src={team.avatar_url || undefined} /><AvatarFallback className="rounded-md bg-secondary text-xs">{team.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{team.name}</p><p className="text-xs text-muted-foreground">{team.member_count} {team.member_count === 1 ? 'member' : 'members'}</p></div><ArrowRight className="text-muted-foreground" /></Button>)}</div>}
+          </section>
+        </div>
+      </div>
     </div>
   );
-
-  return content;
 };
 
 export default Dashboard;

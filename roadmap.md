@@ -4,6 +4,10 @@ Done: money leaks, forgot password, account deletion, payment return, scheduled 
 notification sender, private chat files, older messages, chat list preview, team call ringing, PWA caching,
 indexes and access rules, dead call systems, package updates, duplicate signup trigger, tests, push notification key replaced.
 
+## Home page
+- [x] Replace passive statistics and duplicate activity with searchable conversations, unread filtering, meeting joins, team shortcuts and refresh.
+- [x] Verify Home search, unread filtering, refresh, conversation opening and team opening with signed-in activity on desktop and phone sizes; agenda selection tests pass (no upcoming meetings in this account to join).
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.
