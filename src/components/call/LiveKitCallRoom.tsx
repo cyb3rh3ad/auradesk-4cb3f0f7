@@ -15,7 +15,9 @@ import { RoomEvent, Track, DisconnectReason, VideoPresets, type RoomOptions } fr
 import { takeCallToken } from '@/lib/callConnection';
 import { callGrid, CALL_TILE_GAP } from '@/lib/callGrid';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useCallPeople } from '@/hooks/useCallPeople';
+import { callPerson, callInitials } from '@/lib/callPeople';
 import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -294,6 +296,7 @@ function CallUI({
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
   const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
+  const people = useCallPeople(participants.map((p) => p.identity));
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(!initialVideo);
@@ -370,8 +373,6 @@ function CallUI({
     onDisconnect();
   };
 
-  const getInitials = (name: string) => name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-
   // A person's camera picture, when it is on and reaching us.
   const videoFor = (identity: string) =>
     cameraTracks.find(
@@ -435,7 +436,8 @@ function CallUI({
             <AnimatePresence mode="popLayout">
               {participants.map((participant) => {
                 const isSpeaking = participant.isSpeaking;
-                const name = participant.name || participant.identity || 'User';
+                const person = callPerson(people[participant.identity], participant.name);
+                const name = person.name;
                 const hasMic = participant.isMicrophoneEnabled;
                 const video = videoFor(participant.identity);
                 const label = `${name}${participant.isLocal ? ' (You)' : ''}`;
@@ -468,8 +470,9 @@ function CallUI({
                     ) : (
                       <div className="relative">
                         <Avatar className="border-2 border-border/50" style={{ width: avatar, height: avatar }}>
+                          {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" className="object-cover" />}
                           <AvatarFallback className="bg-primary/15 text-primary font-semibold" style={{ fontSize: Math.round(avatar * 0.36) }}>
-                            {getInitials(name)}
+                            {callInitials(name)}
                           </AvatarFallback>
                         </Avatar>
                         {isSpeaking && (

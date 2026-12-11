@@ -15,6 +15,7 @@
 - Ringing uses one realtime channel per person (`callUserTopic`) with signals sent by `httpSend`; rules and timings live in `src/lib/callSignals.ts`. Why: per-conversation channels missed new conversations and device-clock checks dropped invitations.
 - The call room must stay mounted while a call is active (hide it, don't unmount), and only a hang-up ends a call; a dropped connection rejoins. Why: unmounting disconnects and used to end the call for both people.
 - `livekit-token` only issues tokens for room names `call-|team-call-|voice-|meeting-<uuid>` after checking membership as the caller. Why: otherwise anyone signed in could join any call.
+- Call tiles take name and picture from `profiles` by participant identity (the account id) via `useCallPeople`; the joined name is only a fallback. Why: tiles showed email prefixes and no pictures.
 - Call rooms get their token via `takeCallToken` (prefetched while ringing or on button hover); tiles are sized by `callGrid`. Why: fast joins.
 - Tests run with `bunx vitest run`; vitest is pinned to v3 because v4+ needs a newer Vite.
 
