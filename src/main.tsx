@@ -3,6 +3,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { PASSWORD_RECOVERY_KEY } from "./lib/passwordRecovery";
 import { startAppUpdates } from "./lib/appUpdates";
+import { startKeyboardWatch } from "./hooks/useKeyboardVisibility";
 
 // CRITICAL: Handle OAuth tokens BEFORE React renders
 // This prevents the splash screen from intercepting the OAuth callback
@@ -52,3 +53,4 @@ if ('caches' in window) {
 const rootElement = document.getElementById("root")!;
 createRoot(rootElement).render(<App />);
 startAppUpdates();
+startKeyboardWatch();

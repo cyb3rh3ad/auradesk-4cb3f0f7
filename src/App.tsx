@@ -171,7 +171,7 @@ const AppLayout = memo(({ children }: { children: React.ReactNode }) => {
       {!isMobile && <Sidebar />}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0 h-full">
         {isElectron && <div className="h-8 flex-shrink-0" />}
-        <Header />
+        <div className="app-header-slot contents"><Header /></div>
         <main
           className={`flex-1 min-h-0 relative ${isSelfManagedPage ? "overflow-hidden" : "overflow-auto"}`}
           style={{ WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}

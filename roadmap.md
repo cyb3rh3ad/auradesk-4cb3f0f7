@@ -24,6 +24,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [x] Friend requests window in Chats (Received / Sent), requests in the bell with Accept and Decline, alert on arrival.
 - [ ] Press Accept / Decline / Cancel end to end and confirm the live arrival alert — needs a second account; only the owner's real requests existed, so they were not pressed.
 
+## Keyboard
+- [x] Bottom menu hides and the screen ends at the keyboard on phones and tablets; top bar steps aside when little height is left.
+- [ ] Confirm on a real iPhone/iPad and Android device — simulated here by shrinking the screen while typing.
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.

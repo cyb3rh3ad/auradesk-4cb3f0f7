@@ -28,6 +28,15 @@ html, body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* On-screen keyboard (set by useKeyboardVisibility): the frame ends at the keyboard,
+   and when very little height is left the top bar steps aside as well. */
+html[data-keyboard="open"] #root {
+  height: var(--app-height, 100dvh);
+}
+html[data-keyboard-compact] .app-header-slot {
+  display: none;
+}
+
 /* Ensure all Radix popper content has high z-index */
 [data-radix-popper-content-wrapper] {
   z-index: 99999 !important;

@@ -55,3 +55,4 @@
 ## Layout
 - Never put a blanket `transform` on `[data-state]` elements in `src/index.css`. Why: it overrides the translate utilities that centre dialogs and pushed every pop-up off-screen.
 - Pages outside the app frame (auth, legal, reset, join, landing) are `absolute inset-0 overflow-y-auto`, not `min-h-screen`. Why: `html`, `body` and `#root` never scroll, so taller content was unreachable on short screens.
+- The on-screen keyboard is tracked only by `useKeyboardVisibility` (started in `main.tsx`), with the rules in `src/lib/keyboard.ts`: it compares against the tallest height seen per orientation, never `window.innerHeight`, and sizes `#root` through `--app-height`. Why: on Android and in the phone apps the window shrinks with the keyboard, so the old check never fired and the bottom menu rode up over the typing field.

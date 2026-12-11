@@ -1,78 +1,72 @@
-import { useState, useEffect, useRef } from 'react';
+import { useSyncExternalStore } from 'react';
+import { keyboardLayout, nextBaseline, type ViewportSample } from '@/lib/keyboard';
 
 /**
- * Detects the virtual keyboard on mobile devices.
- * 
- * Strategy: Only report keyboard as visible when BOTH conditions are true:
- * 1. An input/textarea is currently focused
- * 2. The visual viewport has shrunk significantly (>200px) compared to window.innerHeight
- * 
- * This prevents false positives from the system navigation bar hiding/showing
- * (which only changes the viewport by ~50-80px).
+ * One shared watcher for the on-screen keyboard on touch devices.
+ * While the keyboard is up it sets `data-keyboard="open"` and `--app-height` on <html> so the app
+ * frame ends exactly at the keyboard, and `data-keyboard-compact` when very little height is left.
  */
-export const useKeyboardVisibility = () => {
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-  const inputFocused = useRef(false);
+type State = { open: boolean; compact: boolean };
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
+let state: State = { open: false, compact: false };
+let baseline: ViewportSample | null = null;
+let started = false;
+const listeners = new Set<() => void>();
 
-    const KEYBOARD_THRESHOLD = 200; // Keyboards are typically 250-400px tall
+const isEditable = (el: Element | null) =>
+  el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
-    const isInputElement = (el: EventTarget | null): boolean => {
-      if (!el || !(el instanceof HTMLElement)) return false;
-      const tag = el.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable;
-    };
+function measure() {
+  const vp = window.visualViewport;
+  if (vp && vp.scale > 1.01) return; // pinch-zoom shrinks the visible area too
+  const sample = { width: vp?.width ?? window.innerWidth, height: vp?.height ?? window.innerHeight };
+  baseline = nextBaseline(baseline, sample);
+  const next = keyboardLayout(baseline, sample.height, isEditable(document.activeElement));
 
-    const checkKeyboard = () => {
-      const vp = window.visualViewport;
-      if (!vp || !inputFocused.current) {
-        setIsKeyboardVisible(false);
-        return;
-      }
-      const shrink = window.innerHeight - vp.height;
-      setIsKeyboardVisible(shrink > KEYBOARD_THRESHOLD);
-    };
+  const root = document.documentElement;
+  if (next.open) {
+    root.dataset.keyboard = 'open';
+    root.style.setProperty('--app-height', `${Math.round(sample.height)}px`);
+    // iOS slides the page up under the keyboard instead of resizing it; keep the frame in place.
+    if (window.scrollY !== 0 || (vp && vp.offsetTop !== 0)) window.scrollTo(0, 0);
+  } else {
+    delete root.dataset.keyboard;
+    root.style.removeProperty('--app-height');
+  }
+  if (next.compact) root.dataset.keyboardCompact = 'true';
+  else delete root.dataset.keyboardCompact;
 
-    const handleFocusIn = (e: FocusEvent) => {
-      if (isInputElement(e.target)) {
-        inputFocused.current = true;
-        // Delay to let keyboard animate open before measuring
-        setTimeout(checkKeyboard, 350);
-      }
-    };
+  if (next.open !== state.open || next.compact !== state.compact) {
+    state = next;
+    listeners.forEach(listener => listener());
+  }
+}
 
-    const handleFocusOut = () => {
-      inputFocused.current = false;
-      // Small delay to handle switching between inputs
-      setTimeout(() => {
-        if (!inputFocused.current) {
-          setIsKeyboardVisible(false);
-        }
-      }, 100);
-    };
+/** Called once from main.tsx so every screen follows the keyboard, not only those that read the state. */
+export function startKeyboardWatch() {
+  start();
+}
 
-    const handleViewportResize = () => {
-      checkKeyboard();
-    };
+function start() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+  if (!(navigator.maxTouchPoints > 0)) return; // no on-screen keyboard without touch
+  measure();
+  const soon = () => [0, 150, 350, 600].forEach(delay => setTimeout(measure, delay));
+  document.addEventListener('focusin', soon);
+  document.addEventListener('focusout', () => setTimeout(measure, 100));
+  window.addEventListener('resize', measure);
+  window.addEventListener('orientationchange', soon);
+  window.visualViewport?.addEventListener('resize', measure);
+  window.visualViewport?.addEventListener('scroll', measure);
+}
 
-    document.addEventListener('focusin', handleFocusIn);
-    document.addEventListener('focusout', handleFocusOut);
+function subscribe(listener: () => void) {
+  start();
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
-    const vp = window.visualViewport;
-    if (vp) {
-      vp.addEventListener('resize', handleViewportResize);
-    }
-
-    return () => {
-      document.removeEventListener('focusin', handleFocusIn);
-      document.removeEventListener('focusout', handleFocusOut);
-      if (vp) {
-        vp.removeEventListener('resize', handleViewportResize);
-      }
-    };
-  }, []);
-
-  return isKeyboardVisible;
-};
+/** True while the on-screen keyboard is up. */
+export const useKeyboardVisibility = () =>
+  useSyncExternalStore(subscribe, () => state.open, () => false);
