@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Phone, PhoneOff, Video, Volume2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -24,6 +24,23 @@ export const IncomingCallDialog = ({
 }: IncomingCallDialogProps) => {
   const [audioBlocked, setAudioBlocked] = useState(false);
   const isMobile = Capacitor.isNativePlatform() || window.innerWidth < 768;
+
+  const bannerRef = useRef<HTMLDivElement>(null);
+
+  // Tell pop-up notifications where the banner ends, so they appear below it.
+  useLayoutEffect(() => {
+    const banner = bannerRef.current;
+    if (!open || !banner) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--top-banner-bottom', `${banner.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--top-banner-bottom');
+    };
+  }, [open]);
 
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
@@ -99,11 +116,12 @@ export const IncomingCallDialog = ({
 
           {/* Top banner */}
           <motion.div
+            ref={bannerRef}
             initial={{ y: -120, opacity: 0, scale: 0.95 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: -120, opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', damping: 22, stiffness: 300 }}
-            className="fixed top-0 left-0 right-0 z-[99999] px-3 pt-3 pb-0 sm:px-6 sm:pt-4"
+            className="pointer-events-auto fixed top-0 left-0 right-0 z-[99999] px-3 pt-3 pb-0 sm:px-6 sm:pt-4"
             style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
           >
             <div className="mx-auto max-w-xl">

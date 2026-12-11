@@ -37,13 +37,29 @@ html[data-keyboard-compact] .app-header-slot {
   display: none;
 }
 
-/* Where notifications that rise from the bottom rest: above the phone's bottom bar
-   (its height is published by MobileNavBar), and above the keyboard while typing. */
+/* Where pop-up notifications rest at the top of the screen: under the status area,
+   and under the incoming-call banner while one is ringing (IncomingCallDialog publishes its
+   lower edge), so they never sit on Answer or Decline. */
 :root {
-  --toast-bottom: calc(var(--bottom-bar-height, 0px) + max(env(safe-area-inset-bottom, 0px), 0.75rem));
+  --toast-top: calc(max(env(safe-area-inset-top, 0px), var(--top-banner-bottom, 0px)) + 0.75rem);
 }
-html[data-keyboard="open"] {
-  --toast-bottom: calc(100dvh - var(--app-height, 100dvh) + 0.5rem);
+
+/* A notice that stays until answered. Bottom corner on computers; on phones and tablets it
+   goes under the top bar, because the bottom holds the nav bar and the typing field. */
+.floating-notice {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  width: calc(100% - 2rem);
+  max-width: 24rem;
+  pointer-events: auto; /* stays tappable while a dialog is open */
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  .floating-notice {
+    bottom: auto;
+    top: calc(var(--toast-top) + 3.5rem);
+  }
 }
 
 /* Ensure all Radix popper content has high z-index */

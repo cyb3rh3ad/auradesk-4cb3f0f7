@@ -2,7 +2,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useUserRole } from "@/hooks/useUserRole";
 import { triggerHaptic } from "@/utils/haptics";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useKeyboardVisibility } from "@/hooks/useKeyboardVisibility";
 import {
@@ -89,23 +89,6 @@ export const MobileNavBar = () => {
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
   const location = useLocation();
   const isKeyboardOpen = useKeyboardVisibility();
-
-  const navRef = useRef<HTMLElement>(null);
-
-  // Tell the rest of the app how tall the bar really is, so notifications rise above it.
-  useEffect(() => {
-    const nav = navRef.current;
-    const root = document.documentElement;
-    if (!nav) return;
-    const publish = () => root.style.setProperty('--bottom-bar-height', `${nav.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(nav);
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--bottom-bar-height');
-    };
-  }, [isKeyboardOpen]);
 
   // Close more menu on route change
   useEffect(() => {
@@ -228,7 +211,6 @@ export const MobileNavBar = () => {
 
       {/* Bottom Navigation Bar - part of flex flow, not fixed */}
       <nav 
-        ref={navRef}
         className="flex-shrink-0 z-30 bg-background/90 backdrop-blur-xl border-t border-border/30 relative" 
         style={{ 
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',

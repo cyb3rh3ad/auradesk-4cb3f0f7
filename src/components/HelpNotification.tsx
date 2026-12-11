@@ -166,7 +166,7 @@ export const HelpNotification = () => {
   const visibleRequests = isLoaded ? filterDismissed(requests) : [];
 
   return (
-    <div className="fixed bottom-[var(--toast-bottom,1rem)] right-4 z-50 w-[calc(100%-2rem)] max-w-sm space-y-2">
+    <div className="floating-notice space-y-2">
       <AnimatePresence>
         {visibleRequests.map((request) => (
           <motion.div
@@ -185,7 +185,8 @@ export const HelpNotification = () => {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-6 w-6 p-0"
+                  className="-mr-2 -mt-2 h-10 w-10 shrink-0 p-0"
+                  aria-label="Dismiss help request"
                   onClick={() => handleDismiss(request.id)}
                 >
                   <X className="h-4 w-4" />
