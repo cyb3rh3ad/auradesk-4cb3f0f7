@@ -297,15 +297,18 @@ const Auth = () => {
       <div className="absolute top-20 left-20 w-72 h-72 bg-primary/10 rounded-full blur-3xl" />
       <div className="absolute bottom-20 right-20 w-72 h-72 bg-accent/10 rounded-full blur-3xl" />
       
-      {/* Back button for web only */}
-      {!isElectron && (
-        <div className="absolute top-4 left-4 z-10">
-          <Button variant="ghost" onClick={() => navigate('/')} className="gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Button>
-        </div>
-      )}
+      {/* Return to the landing page on web, desktop and installed mobile apps. */}
+      <div className={`absolute left-4 z-10 ${isElectron ? 'top-12' : 'top-4'}`}>
+        <Button
+          variant="ghost"
+          onClick={() => navigate('/', { state: { showLanding: true } })}
+          className="gap-2"
+          aria-label="Back to landing page"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Button>
+      </div>
       
       <motion.div
         initial={{ opacity: 0, y: 20 }}

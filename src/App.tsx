@@ -27,6 +27,7 @@ import { PendingInviteHandler } from "@/components/PendingInviteHandler";
 import { PasswordRecoveryRedirect } from "@/components/auth/PasswordRecoveryRedirect";
 import { supabase } from "@/integrations/supabase/client";
 import { isElectronApp } from "@/hooks/useIsElectron";
+import { shouldRedirectFromRootToAuth } from "@/lib/rootNavigation";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Loader2 } from "lucide-react";
 
@@ -87,6 +88,10 @@ const isStandaloneApp = (): boolean => {
 
 const RootRoute = () => {
   const { user, loading } = useAuth();
+  const location = useLocation();
+  const showLanding = Boolean(
+    (location.state as { showLanding?: boolean } | null)?.showLanding,
+  );
   const [isStandalone, setIsStandalone] = useState(() => isStandaloneApp());
   
   useEffect(() => {
@@ -111,7 +116,7 @@ const RootRoute = () => {
     };
   }, [isStandalone]);
   
-  if (isStandalone) {
+  if (shouldRedirectFromRootToAuth(isStandalone, showLanding)) {
     if (loading) return null;
     return user ? <Navigate to="/dashboard" replace /> : <Navigate to="/auth" replace />;
   }
