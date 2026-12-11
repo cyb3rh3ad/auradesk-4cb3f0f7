@@ -23,7 +23,8 @@ function measure() {
   const sample = { width: vp?.width ?? window.innerWidth, height: vp?.height ?? window.innerHeight };
   baseline = nextBaseline(baseline, sample);
   const visible = visibleHeightAboveKeyboard(baseline, sample.height, reportedKeyboard);
-  const next = keyboardLayout(baseline, visible, isEditable(document.activeElement));
+  const active = document.activeElement;
+  const next = keyboardLayout(baseline, visible, isEditable(active));
 
   const root = document.documentElement;
   if (next.open) {
@@ -31,6 +32,9 @@ function measure() {
     root.style.setProperty('--app-height', `${Math.round(visible)}px`);
     // iOS slides the page up under the keyboard instead of resizing it; keep the frame in place.
     if (window.scrollY !== 0 || (vp && vp.offsetTop !== 0)) window.scrollTo(0, 0);
+    // Look at where the field being typed in really is, and bring it above the keyboard if it is not.
+    const box = active!.getBoundingClientRect();
+    if (box.bottom > visible || box.top < 0) active!.scrollIntoView({ block: 'nearest' });
   } else {
     delete root.dataset.keyboard;
     root.style.removeProperty('--app-height');
@@ -69,6 +73,18 @@ function start() {
   window.addEventListener('keyboardDidShow', shown);
   window.addEventListener('keyboardWillHide', hidden);
   window.addEventListener('keyboardDidHide', hidden);
+  // A home-screen app installed in full-screen mode gets no resize for the keyboard on Android.
+  // There the browser can tell us exactly where the keyboard is instead.
+  const virtualKeyboard = (navigator as Navigator & {
+    virtualKeyboard?: EventTarget & { overlaysContent: boolean; boundingRect: DOMRect };
+  }).virtualKeyboard;
+  if (virtualKeyboard && window.matchMedia('(display-mode: fullscreen)').matches) {
+    virtualKeyboard.overlaysContent = true;
+    virtualKeyboard.addEventListener('geometrychange', () => {
+      reportedKeyboard = virtualKeyboard.boundingRect?.height || 0;
+      soon();
+    });
+  }
   window.visualViewport?.addEventListener('resize', measure);
   window.visualViewport?.addEventListener('scroll', measure);
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { keyboardInset, keyboardLayout, nextBaseline, visibleHeightAboveKeyboard } from '@/lib/keyboard';
 
 describe('on-screen keyboard', () => {
@@ -41,5 +42,13 @@ describe('on-screen keyboard', () => {
   it('does not take the keyboard off twice when the window already shrank', () => {
     expect(visibleHeightAboveKeyboard(phone, 524, 320)).toBe(524);
     expect(visibleHeightAboveKeyboard(phone, 844, 0)).toBe(844);
+  });
+});
+
+describe('home-screen app', () => {
+  it('is not installed in full-screen mode, where Android cannot push the app above the keyboard', () => {
+    const manifest = JSON.parse(readFileSync('public/manifest.json', 'utf8'));
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.display_override).not.toContain('fullscreen');
   });
 });
