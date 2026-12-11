@@ -37,6 +37,15 @@ html[data-keyboard-compact] .app-header-slot {
   display: none;
 }
 
+/* Where notifications that rise from the bottom rest: above the phone's bottom bar
+   (its height is published by MobileNavBar), and above the keyboard while typing. */
+:root {
+  --toast-bottom: calc(var(--bottom-bar-height, 0px) + max(env(safe-area-inset-bottom, 0px), 0.75rem));
+}
+html[data-keyboard="open"] {
+  --toast-bottom: calc(100dvh - var(--app-height, 100dvh) + 0.5rem);
+}
+
 /* Ensure all Radix popper content has high z-index */
 [data-radix-popper-content-wrapper] {
   z-index: 99999 !important;

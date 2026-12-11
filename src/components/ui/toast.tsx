@@ -14,7 +14,7 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      "fixed inset-x-0 bottom-4 z-[99999] mx-auto flex max-h-[100dvh] w-[calc(100%-2rem)] max-w-[420px] flex-col gap-2 pb-[env(safe-area-inset-bottom,0px)]",
+      "fixed inset-x-0 bottom-[var(--toast-bottom,1rem)] z-[99999] mx-auto flex w-[calc(100%-2rem)] max-w-[420px] flex-col gap-2 outline-none",
       className,
     )}
     {...props}
@@ -23,16 +23,22 @@ const ToastViewport = React.forwardRef<
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
 const toastVariants = cva(
-  "group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-lg border p-4 pr-8 shadow-2xl transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-bottom-full data-[state=open]:slide-in-from-bottom-full",
+  "group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-lg border p-4 pr-12 shadow-2xl transition-all cursor-pointer select-none touch-none data-[swipe=cancel]:translate-y-0 data-[swipe=end]:translate-y-[var(--radix-toast-swipe-end-y)] data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80",
   {
     variants: {
       variant: {
         default: "border bg-card text-foreground shadow-xl",
         destructive: "group border-2 border-red-500 bg-red-950 text-red-100",
       },
+      // The screen edge the notification comes from and leaves towards.
+      edge: {
+        bottom: "data-[state=closed]:slide-out-to-bottom-full data-[state=open]:slide-in-from-bottom-full",
+        top: "data-[state=closed]:slide-out-to-top-full data-[state=open]:slide-in-from-top-full",
+      },
     },
     defaultVariants: {
       variant: "default",
+      edge: "bottom",
     },
   },
 );
@@ -40,8 +46,8 @@ const toastVariants = cva(
 const Toast = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Root>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Root> & VariantProps<typeof toastVariants>
->(({ className, variant, ...props }, ref) => {
-  return <ToastPrimitives.Root ref={ref} className={cn(toastVariants({ variant }), className)} {...props} />;
+>(({ className, variant, edge, ...props }, ref) => {
+  return <ToastPrimitives.Root ref={ref} className={cn(toastVariants({ variant, edge }), className)} {...props} />;
 });
 Toast.displayName = ToastPrimitives.Root.displayName;
 
@@ -67,10 +73,11 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-foreground/70 opacity-100 transition-opacity hover:text-foreground group-[.destructive]:text-red-200 group-[.destructive]:hover:text-white focus:outline-none focus:ring-2 focus:ring-ring",
+      "absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-md text-foreground/70 opacity-100 transition-opacity hover:text-foreground group-[.destructive]:text-red-200 group-[.destructive]:hover:text-white focus:outline-none focus:ring-2 focus:ring-ring",
       className,
     )}
     toast-close=""
+    aria-label="Dismiss notification"
     {...props}
   >
     <X className="h-4 w-4" />

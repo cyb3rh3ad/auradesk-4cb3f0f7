@@ -166,7 +166,7 @@ export const HelpNotification = () => {
   const visibleRequests = isLoaded ? filterDismissed(requests) : [];
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm">
+    <div className="fixed bottom-[var(--toast-bottom,1rem)] right-4 z-50 w-[calc(100%-2rem)] max-w-sm space-y-2">
       <AnimatePresence>
         {visibleRequests.map((request) => (
           <motion.div
