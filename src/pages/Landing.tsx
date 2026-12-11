@@ -102,12 +102,6 @@ const testimonials = [
     content: "Every detail matters. I've tested every feature to make sure AuraDesk doesn't just work — it feels right. No corporate bloat, no dark patterns.",
     avatar: "AG",
   },
-  {
-    name: "Patricija Turnšek",
-    role: "Co-Founder",
-    content: "AuraDesk isn't just another app. It's what happens when people who actually use these tools daily build something better.",
-    avatar: "PT",
-  },
 ];
 
 const navLinks = [
@@ -428,7 +422,7 @@ const Landing = () => {
             title={<>Built by people who <span className="text-cosmic">use it daily</span></>}
             sub="Not a corporate team of 500. Just passionate builders."
           />
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="mx-auto grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2">
             {testimonials.map((person, index) => (
               <Reveal key={person.name} delay={index * 0.08} className="h-full">
                 <figure className="lp-card flex h-full flex-col p-7">
