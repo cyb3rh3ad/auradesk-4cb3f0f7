@@ -46,3 +46,7 @@
 ## Landing page
 - The landing page's look comes from the `lp-*` classes in `src/index.css` and the `font-landing` family, used only there; in-page nav scrolls with `scrollIntoView`, never `#anchor` links. Why: the app uses hash routing, and the marketing typeface must not leak into the app.
 - Home lists private chats only through `homeConversations` (current friends, not blocked either way) fed by `useHomeContacts`. Why: removed or blocked people must disappear from Home live.
+
+## Layout
+- Never put a blanket `transform` on `[data-state]` elements in `src/index.css`. Why: it overrides the translate utilities that centre dialogs and pushed every pop-up off-screen.
+- Pages outside the app frame (auth, legal, reset, join, landing) are `absolute inset-0 overflow-y-auto`, not `min-h-screen`. Why: `html`, `body` and `#root` never scroll, so taller content was unreachable on short screens.

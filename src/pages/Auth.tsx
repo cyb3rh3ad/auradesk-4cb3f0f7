@@ -259,7 +259,8 @@ const Auth = () => {
   // Show MFA verification within the login card if required
   if (mfaRequired && mfaFactorId) {
     return (
-      <div className={`min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden bg-background ${isElectron ? 'pt-12' : ''}`}>
+      <div className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-background">
+      <div className={`min-h-full w-full flex items-center justify-center p-4 relative overflow-hidden bg-background ${isElectron ? 'pt-12' : ''}`}>
         {/* Electron title bar spacer */}
         {isElectron && <div className="absolute top-0 left-0 right-0 h-8 z-50" />}
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5" />
@@ -284,11 +285,13 @@ const Auth = () => {
           </CardContent>
         </Card>
       </div>
+      </div>
     );
   }
 
   return (
-    <div className={`min-h-screen w-full flex flex-col items-center justify-center p-4 relative overflow-hidden bg-background ${isElectron ? 'pt-12' : ''}`}>
+    <div className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-background">
+      <div className={`min-h-full w-full flex flex-col items-center justify-center p-4 relative overflow-hidden bg-background ${isElectron ? 'pt-12' : ''}`}>
       {/* Electron title bar spacer - prevents content overlap with window controls */}
       {isElectron && <div className="absolute top-0 left-0 right-0 h-8 z-50" />}
       
@@ -529,6 +532,7 @@ const Auth = () => {
         onEnable={handleEnableBiometric}
         onSkip={handleSkipBiometric}
       />
+    </div>
     </div>
   );
 };

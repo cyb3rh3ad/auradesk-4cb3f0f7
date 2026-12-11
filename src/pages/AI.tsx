@@ -195,12 +195,12 @@ const AI = () => {
                 </div>
                 <div className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 md:h-3 md:w-3 rounded-full bg-emerald-500 border-2 border-background" />
               </div>
-              <div className="hidden sm:block">
-                <h1 className="text-lg font-semibold tracking-tight">Aura</h1>
-                <p className="text-xs text-muted-foreground">AI Assistant</p>
+              <div className="hidden sm:block min-w-0">
+                <h1 className="text-lg font-semibold tracking-tight truncate">Aura</h1>
+                <p className="text-xs text-muted-foreground whitespace-nowrap">AI Assistant</p>
               </div>
             </div>
-            <div className="flex items-center gap-1 md:gap-2">
+            <div className="flex items-center gap-1 md:gap-2 min-w-0">
               <AIModelSelector
                 selectedModel={selectedModelId}
                 executionMode={preferences?.execution_mode || 'cloud'}
@@ -261,7 +261,7 @@ const AI = () => {
                   </p>
                   
                   {/* Suggestion cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3 w-full max-w-2xl px-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3 gap-2 md:gap-3 w-full max-w-2xl px-2">
                     {suggestionCards.map((card, index) => (
                       <motion.button
                         key={index}

@@ -196,8 +196,8 @@ const Landing = () => {
     <div className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-background font-landing text-foreground antialiased">
       {/* Navigation */}
       <nav className="fixed left-0 right-0 top-0 z-50 border-b border-foreground/[0.06] bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex w-full h-16 max-w-6xl items-center justify-between px-5 md:px-6">
-          <button type="button" onClick={() => scrollTo("top")} className="flex items-center gap-2.5" aria-label="AuraDesk, back to top">
+        <div className="mx-auto flex w-full h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5 md:px-6">
+          <button type="button" onClick={() => scrollTo("top")} className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="AuraDesk, back to top">
             <AuroraLogo size={32} animated={false} />
             <span className="text-lg font-semibold tracking-tight">AuraDesk</span>
           </button>
@@ -208,11 +208,11 @@ const Landing = () => {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="sm" onClick={() => navigate("/auth")} className="rounded-full px-4 text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
+                  <Button variant="ghost" size="sm" onClick={() => navigate("/auth")} className="rounded-full px-2.5 sm:px-4 text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
                     Sign In
                   </Button>
                 </TooltipTrigger>

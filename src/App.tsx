@@ -164,12 +164,12 @@ const AppLayout = memo(({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
   
   const selfManagedPages = ['/chat', '/teams', '/ai', '/focus'];
-  const isSelfManagedPage = selfManagedPages.some(p => location.pathname.startsWith(p));
+  const isSelfManagedPage = selfManagedPages.some(p => location.pathname === p || location.pathname.startsWith(`${p}/`));
   
   return (
     <div className="flex w-full h-full overflow-hidden" style={{ transform: 'translateZ(0)', backfaceVisibility: 'hidden' }}>
       {!isMobile && <Sidebar />}
-      <div className="flex-1 flex flex-col overflow-hidden min-h-0 h-full">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0 h-full">
         {isElectron && <div className="h-8 flex-shrink-0" />}
         <Header />
         <main

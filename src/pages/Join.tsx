@@ -46,8 +46,8 @@ const Join = () => {
   };
 
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-background flex items-center justify-center p-6">
-      <div className="w-full max-w-md glass-cosmic rounded-2xl p-8 text-center space-y-6 animate-fade-in">
+    <div className="absolute inset-0 overflow-y-auto bg-background flex p-6">
+      <div className="m-auto w-full max-w-md glass-cosmic rounded-2xl p-8 text-center space-y-6 animate-fade-in">
         <div className="flex items-center justify-center gap-2">
           <AuroraLogo size={32} animated={false} />
           <span className="text-xl font-bold text-cosmic">AuraDesk</span>

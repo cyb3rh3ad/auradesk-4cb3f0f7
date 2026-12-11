@@ -417,9 +417,9 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Conversation Header - Hidden on mobile since Chat.tsx shows its own */}
-      <div className="h-16 px-4 md:px-6 hidden md:flex items-center justify-between border-b border-border/40 bg-card/50 backdrop-blur-sm shrink-0">
-        <div className="flex items-center gap-3">
-          <Avatar className="w-10 h-10">
+      <div className="h-16 px-4 lg:px-6 hidden md:flex items-center justify-between border-b border-border/40 bg-card/50 backdrop-blur-sm shrink-0 gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar className="w-10 h-10 shrink-0">
             <AvatarFallback className={cn(
               "text-sm font-medium",
               isGroup 
@@ -429,14 +429,14 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
               {isGroup ? <Users className="w-5 h-5" /> : getInitials(conversationName)}
             </AvatarFallback>
           </Avatar>
-          <div>
-            <h2 className="font-semibold text-foreground">{conversationName}</h2>
-            <p className="text-xs text-muted-foreground">
+          <div className="min-w-0">
+            <h2 className="font-semibold text-foreground truncate">{conversationName}</h2>
+            <p className="text-xs text-muted-foreground truncate">
               {isGroup ? 'Group conversation' : 'Direct message'}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {/* Wallpaper picker */}
           {conversationId && (
             <Popover>

@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-export const AddFriendDialog = () => {
+export const AddFriendDialog = ({ compact = false }: { compact?: boolean }) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -110,10 +110,22 @@ export const AddFriendDialog = () => {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <UserPlus className="w-4 h-4" />
-          Add Friend
-        </Button>
+        {compact ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Add Friend"
+            title="Add Friend"
+            className="h-9 w-9 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
+          >
+            <UserPlus className="w-4 h-4" />
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" className="gap-2 shrink-0">
+            <UserPlus className="w-4 h-4" />
+            Add Friend
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

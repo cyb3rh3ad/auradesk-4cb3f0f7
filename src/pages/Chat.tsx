@@ -223,15 +223,15 @@ const Chat = () => {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Sidebar */}
-      <div className="w-64 flex flex-col bg-card/30 backdrop-blur-sm border-r border-border/40">
-        <div className="h-14 px-4 flex items-center justify-between border-b border-border/40">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-primary" />
-            <h2 className="text-sm font-semibold">Messages</h2>
+      <div className="w-60 lg:w-72 shrink-0 flex flex-col bg-card/30 backdrop-blur-sm border-r border-border/40">
+        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-border/40 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <MessageSquare className="w-4 h-4 text-primary shrink-0" />
+            <h2 className="text-sm font-semibold truncate">Messages</h2>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <GlobalMessageSearch onSelectResult={handleSelectConversation} />
-            <AddFriendDialog />
+            <AddFriendDialog compact />
           </div>
         </div>
         <div className="flex-1 overflow-hidden">

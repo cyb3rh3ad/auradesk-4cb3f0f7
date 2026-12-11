@@ -268,7 +268,7 @@ export const FriendsList = ({ onSelectConversation, selectedConversationId, conv
   }
 
   return (
-    <ScrollArea className="flex-1">
+    <ScrollArea className="flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
       {/* Search bar */}
       <ChatSearchBar value={searchQuery} onChange={setSearchQuery} />
       <div className="py-2 px-2">

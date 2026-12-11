@@ -40,8 +40,8 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
+    <div className="absolute inset-0 overflow-y-auto flex bg-background p-4">
+      <Card className="w-full max-w-md m-auto">
         <CardHeader>
           <CardTitle>Choose a new password</CardTitle>
           <CardDescription>

@@ -452,14 +452,14 @@ const Settings = () => {
             <CardContent className="space-y-4">
               <div className="space-y-4">
                 <Label>Profile Picture</Label>
-                <div className="flex items-center gap-4">
-                  <Avatar className="w-24 h-24">
+                <div className="flex flex-wrap items-center gap-4">
+                  <Avatar className="w-24 h-24 shrink-0">
                     <AvatarImage src={avatarUrl} />
                     <AvatarFallback className="text-2xl">
                       {username?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <input
                       ref={fileInputRef}
                       type="file"

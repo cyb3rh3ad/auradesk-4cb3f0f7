@@ -409,16 +409,16 @@ const Meetings = () => {
                     key={meeting.id} 
                     className="group hover:bg-card/80 transition-all border-border/30"
                   >
-                    <CardContent className="py-4 flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-muted/50 flex items-center justify-center shrink-0">
-                        <Video className="w-6 h-6 text-muted-foreground" />
+                    <CardContent className="py-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-muted/50 flex items-center justify-center shrink-0">
+                        <Video className="w-5 h-5 sm:w-6 sm:h-6 text-muted-foreground" />
                       </div>
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-0 basis-40">
                         <p className="font-medium truncate">{meeting.title}</p>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <span>{format(new Date(meeting.scheduled_at), 'MMM d, yyyy')}</span>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+                          <span className="whitespace-nowrap">{format(new Date(meeting.scheduled_at), 'MMM d, yyyy')}</span>
                           <span className="text-border">•</span>
-                          <span>{meeting.duration_minutes} min</span>
+                          <span className="whitespace-nowrap">{meeting.duration_minutes} min</span>
                           {meeting.team_name && (
                             <>
                               <span className="text-border">•</span>

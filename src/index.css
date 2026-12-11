@@ -15,9 +15,8 @@ html, body {
 
 #root {
   /* Use dynamic viewport height for proper mobile sizing */
+  height: 100vh; /* Fallback for browsers without dvh */
   height: 100dvh;
-  height: 100vh; /* Fallback */
-  height: -webkit-fill-available;
   width: 100%;
   overflow: hidden;
   display: flex;
@@ -141,14 +140,8 @@ html, body {
     will-change: transform, opacity;
   }
   
-  /* Exclude dropdown states from GPU transforms that break positioning */
-  [data-state="open"]:not([data-radix-popper-content-wrapper] *),
-  [data-state="closed"]:not([data-radix-popper-content-wrapper] *) {
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    will-change: transform, opacity;
-  }
+  /* No blanket transform on [data-state] elements: it out-ranks the
+     translate utilities that centre dialogs and pushes them off-centre. */
   
   /* Preload animation states to prevent jank */
   html {

@@ -218,7 +218,7 @@ export const AIModelSelector = ({
   };
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       {/* Trigger Button */}
       <button
         ref={buttonRef}
@@ -226,7 +226,7 @@ export const AIModelSelector = ({
         onClick={() => setOpen(!open)}
         className={cn(
           "flex items-center gap-2 px-3 py-2 rounded-xl border border-border/50 bg-background/95 backdrop-blur-sm transition-all",
-          isMobile ? "w-full" : "w-[200px]",
+          isMobile ? "w-full min-w-0" : "w-[200px] max-w-full min-w-0",
           "hover:bg-accent/30",
           open && "shadow-lg shadow-primary/10",
           disabled && "opacity-50 cursor-not-allowed"

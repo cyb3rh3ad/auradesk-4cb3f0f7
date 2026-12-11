@@ -65,9 +65,9 @@ const SidebarNavItem = ({
           </>}
       </NavLink>;
   }
-  return <NavLink to={path} onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)} className={({
+  return <NavLink to={path} aria-label={label} title={label} onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)} className={({
     isActive
-  }) => cn("w-12 h-12 flex items-center justify-center rounded-full transition-all duration-300", "group relative")} style={{
+  }) => cn("w-12 h-12 shrink-0 flex items-center justify-center rounded-full transition-all duration-300", "group relative")} style={{
     animationDelay: animationDelay ? `${animationDelay}ms` : undefined
   }}>
       {({
@@ -134,17 +134,17 @@ export const Sidebar = () => {
     return null;
   }
   
-  return <aside className="w-20 bg-sidebar border-r border-sidebar-border flex flex-col items-center py-6 space-y-8 relative overflow-hidden">
+  return <aside className="w-20 shrink-0 h-full min-h-0 bg-sidebar border-r border-sidebar-border flex flex-col items-center py-6 space-y-8 [@media(max-height:760px)]:py-3 [@media(max-height:760px)]:space-y-3 relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent pointer-events-none" />
       
-      <div className="relative group hover:scale-105 transition-transform duration-300">
+      <div className="relative shrink-0 group hover:scale-105 transition-transform duration-300">
         <AuroraLogo size={48} animated={false} />
       </div>
       
-      <nav className="relative flex-1 flex flex-col items-center space-y-2 w-full px-3">
+      <nav className="relative flex-1 min-h-0 flex flex-col items-center space-y-2 [@media(max-height:760px)]:space-y-1 w-full px-3 overflow-y-auto overflow-x-hidden scrollbar-hide">
         {navItems.map((item, index) => <SidebarNavItem key={item.path} icon={item.icon} label={item.label} path={item.path} variant="desktop" animationDelay={index * 50} />)}
       </nav>
       
-      <div className="relative w-10 h-0.5 bg-gradient-to-r from-transparent via-sidebar-border to-transparent rounded-full" />
+      <div className="relative shrink-0 w-10 h-0.5 bg-gradient-to-r from-transparent via-sidebar-border to-transparent rounded-full" />
     </aside>;
 };

@@ -118,7 +118,7 @@ const Dashboard = () => {
                 <TabsTrigger value="unread">Unread{unreadChats > 0 && <span className="ml-1.5 text-xs">{unreadChats}</span>}</TabsTrigger>
               </TabsList>
             </Tabs>
-            <div className="relative min-w-0 flex-1 basis-40">
+            <div className="relative min-w-0 flex-1 basis-56">
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input aria-label="Search home conversations" placeholder="Search conversations…" value={query} onChange={event => setQuery(event.target.value)} className="pl-9 pr-10" />
               {query && <Button variant="ghost" size="icon" className="absolute right-0 top-0" aria-label="Clear search" onClick={() => setQuery('')}><X /></Button>}

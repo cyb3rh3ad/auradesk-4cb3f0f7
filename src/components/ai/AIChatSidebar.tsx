@@ -92,7 +92,7 @@ export const AIChatSidebar = ({
         </Button>
       </div>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
         <div className="p-2 space-y-4">
           {Object.entries(groupedSessions).map(([dateLabel, dateSessions]) => (
             <div key={dateLabel}>
@@ -137,7 +137,7 @@ export const AIChatSidebar = ({
                               </div>
                             ) : (
                               <>
-                                <span className="flex-1 truncate text-sm">{session.title}</span>
+                                <span className="flex-1 min-w-0 truncate text-sm">{session.title}</span>
                                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                   <Button
                                     size="icon"
