@@ -1481,6 +1481,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_friend_request: {
+        Args: { _request_id: string }
+        Returns: undefined
+      }
       accept_team_invite: { Args: { _code: string }; Returns: string }
       can_read_chat_file: { Args: { _name: string }; Returns: boolean }
       can_see_user: { Args: { _other: string }; Returns: boolean }
@@ -1552,6 +1556,18 @@ export type Database = {
           conversation_id: string
           created_at: string
           sender_id: string
+        }[]
+      }
+      my_friend_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          created_at: string
+          direction: string
+          full_name: string
+          id: string
+          other_id: string
+          username: string
         }[]
       }
       refresh_my_storage_usage: {

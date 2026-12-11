@@ -31,6 +31,11 @@
 - Chat and channel history load in pages of `MESSAGE_PAGE_SIZE`, newest first, with "Load older messages". Why: fixed caps hid messages.
 - Scheduled messages are delivered by a `pg_cron` job that a trigger arms on insert and that unschedules itself when nothing is waiting. Why: no polling cost while idle.
 
+## Friend requests
+- Pending requests are read with `my_friend_requests` and accepted with `accept_friend_request`; declining or cancelling deletes the row. Browsers cannot update `friendships` or insert anything but `pending`. Why: the sender could accept their own request, and a stranger's profile is not readable before acceptance.
+- `useFriendRequests` (query key `['friend-requests', userId]`) is shared by the bell and the chat window; `useFriendRequestsLive` is mounted once, in the bell. Why: one realtime channel and one arrival alert.
+- Alerting a stranger about a request goes through `send-push-notification` with `kind: "friend_request"`, whose text is written on the server. Why: free text to strangers was a phishing tool.
+
 ## Push notifications
 - To replace the web push key pair, delete both `vapid_*` rows in `app_config` and all `web_push_subscriptions`, then call `web-push-vapid` once; browsers renew themselves via `madeWithPushKey` in `src/lib/pushKey.ts`. Why: sign-ups are tied to the key they were made with.
 

@@ -13,6 +13,8 @@ interface PushPayload {
   body: string;
   data?: Record<string, string>;
   type?: "notification" | "call";
+  /** "friend_request": the server writes the text and checks the pending request itself. */
+  kind?: "friend_request";
 }
 
 // ═══════════════════════════════════════════════
@@ -357,7 +359,11 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     const payload: PushPayload = await req.json();
-    const { userId, userIds, title, body, data, type } = payload;
+    const { userId, userIds, type } = payload;
+    const isFriendRequest = payload.kind === "friend_request";
+    let title = isFriendRequest ? "New friend request" : payload.title;
+    let body = isFriendRequest ? "Someone wants to be your friend." : payload.body;
+    const data = isFriendRequest ? { type: "friend_request" } : payload.data;
 
     // Only signed-in people may send, and only to people they can already reach.
     const authHeader = req.headers.get("Authorization") ?? "";
@@ -387,6 +393,19 @@ serve(async (req) => {
           { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+      if (isFriendRequest) {
+        // A stranger may be alerted only about a request the caller really sent, with fixed text.
+        const me = caller.user.id;
+        const [{ data: pending }, { data: blockers }, { data: sender }] = await Promise.all([
+          supabase.from("friendships").select("friend_id").eq("user_id", me).eq("status", "pending").in("friend_id", requested),
+          supabase.from("blocked_users").select("user_id").eq("blocked_user_id", me).in("user_id", requested),
+          supabase.from("profiles").select("full_name, username").eq("id", me).maybeSingle(),
+        ]);
+        const blocked = new Set((blockers ?? []).map((row: { user_id: string }) => row.user_id));
+        targetUserIds = (pending ?? []).map((row: { friend_id: string }) => row.friend_id).filter((id: string) => !blocked.has(id));
+        const name = (sender?.full_name || (sender?.username ? `@${sender.username}` : "Someone")).slice(0, 80);
+        body = `${name} wants to be your friend.`;
+      } else {
       const checks = await Promise.all(
         requested
           .filter((id) => id !== caller.user.id)
@@ -396,6 +415,7 @@ serve(async (req) => {
           }),
       );
       targetUserIds = checks.filter((id): id is string => id !== null);
+      }
     }
 
     if (targetUserIds.length === 0) {

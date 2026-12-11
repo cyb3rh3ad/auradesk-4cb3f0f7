@@ -5,6 +5,7 @@ import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import { useAuth } from '@/contexts/AuthContext';
 import { MessageArea } from '@/components/chat/MessageArea';
 import { AddFriendDialog } from '@/components/chat/AddFriendDialog';
+import { FriendRequestsDialog } from '@/components/chat/FriendRequestsDialog';
 import { FriendsList } from '@/components/chat/FriendsList';
 import { GlobalMessageSearch } from '@/components/chat/GlobalMessageSearch';
 import { MessageSquare, ArrowLeft, Users, Phone, Video, MoreVertical, Palette, Search } from 'lucide-react';
@@ -201,7 +202,8 @@ const Chat = () => {
                 </div>
                 <div className="flex items-center gap-1">
                   <GlobalMessageSearch onSelectResult={handleSelectConversation} />
-                  <AddFriendDialog />
+                  <FriendRequestsDialog />
+                  <AddFriendDialog compact />
                 </div>
               </div>
               <div className="flex-1 overflow-auto">
@@ -231,6 +233,7 @@ const Chat = () => {
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <GlobalMessageSearch onSelectResult={handleSelectConversation} />
+            <FriendRequestsDialog />
             <AddFriendDialog compact />
           </div>
         </div>

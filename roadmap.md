@@ -20,6 +20,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [x] Home-screen and published browser apps update and refresh automatically without reinstalling.
 - [x] Windows desktop releases include updater metadata, download in the background, and install on restart.
 
+## Friend requests
+- [x] Friend requests window in Chats (Received / Sent), requests in the bell with Accept and Decline, alert on arrival.
+- [ ] Press Accept / Decline / Cancel end to end and confirm the live arrival alert — needs a second account; only the owner's real requests existed, so they were not pressed.
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.

@@ -13,6 +13,9 @@ import {
   DrawerTitle,
   DrawerDescription,
 } from '@/components/ui/drawer';
+import { useFriendRequests, useFriendRequestsLive } from '@/hooks/useFriendRequests';
+import { FriendRequestItem } from '@/components/chat/FriendRequestItem';
+import type { FriendRequest } from '@/lib/friendRequests';
 
 interface Notification {
   id: string;
@@ -29,6 +32,10 @@ const NotificationsList = ({
   onRemove,
   onMarkAsRead,
   onClose,
+  requests,
+  busyId,
+  onAccept,
+  onDecline,
 }: {
   notifications: Notification[];
   unreadCount: number;
@@ -36,6 +43,10 @@ const NotificationsList = ({
   onRemove: (id: string, e: React.MouseEvent) => void;
   onMarkAsRead: (id: string) => void;
   onClose: () => void;
+  requests: FriendRequest[];
+  busyId?: string;
+  onAccept: (request: FriendRequest) => void;
+  onDecline: (request: FriendRequest) => void;
 }) => (
   <>
     {/* Header */}
@@ -52,9 +63,9 @@ const NotificationsList = ({
             Clear all
           </Button>
         )}
-        {unreadCount > 0 && (
+        {unreadCount + requests.length > 0 && (
           <Badge variant="secondary" className="text-xs">
-            {unreadCount} new
+            {unreadCount + requests.length} new
           </Badge>
         )}
       </div>
@@ -62,7 +73,22 @@ const NotificationsList = ({
 
     {/* Notifications List */}
     <div className="py-1 max-h-[60vh] overflow-y-auto">
+      {requests.length > 0 && (
+        <div className="border-b border-border/60 pb-1">
+          <p className="px-4 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Friend requests</p>
+          {requests.map(request => (
+            <FriendRequestItem
+              key={request.id}
+              request={request}
+              busy={busyId === request.id}
+              onAccept={onAccept}
+              onRemove={onDecline}
+            />
+          ))}
+        </div>
+      )}
       {notifications.length === 0 ? (
+        requests.length > 0 ? null :
         <div className="p-6 text-center text-muted-foreground text-sm">
           <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
           <p>No notifications</p>
@@ -113,6 +139,9 @@ export const NotificationsDropdown = () => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
+  const { all, incoming, busyId, accept, remove } = useFriendRequests();
+  useFriendRequestsLive(all);
+  const badgeCount = unreadCount + incoming.length;
 
   const removeNotification = useCallback((id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -178,6 +207,10 @@ export const NotificationsDropdown = () => {
     onRemove: removeNotification,
     onMarkAsRead: markAsRead,
     onClose: () => setOpen(false),
+    requests: incoming,
+    busyId,
+    onAccept: accept,
+    onDecline: remove,
   };
 
   return (
@@ -188,14 +221,15 @@ export const NotificationsDropdown = () => {
         size="icon" 
         className="relative touch-manipulation"
         onClick={handleToggle}
+        aria-label={badgeCount > 0 ? `Notifications, ${badgeCount} new` : 'Notifications'}
       >
         <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
+        {badgeCount > 0 && (
           <Badge 
             variant="destructive" 
             className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
           >
-            {unreadCount}
+            {badgeCount > 9 ? '9+' : badgeCount}
           </Badge>
         )}
       </Button>

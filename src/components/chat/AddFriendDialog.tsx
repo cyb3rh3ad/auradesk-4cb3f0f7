@@ -13,10 +13,13 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { addFriendState } from '@/lib/friendRequests';
 
 export const AddFriendDialog = ({ compact = false }: { compact?: boolean }) => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -65,21 +68,15 @@ export const AddFriendDialog = ({ compact = false }: { compact?: boolean }) => {
       .select('*')
       .or(`and(user_id.eq.${user.id},friend_id.eq.${friendId}),and(user_id.eq.${friendId},friend_id.eq.${user.id})`);
 
-    if (existing && existing.length > 0) {
-      const friendship = existing[0];
-      if (friendship.status === 'accepted') {
-        toast({
-          title: 'Already friends',
-          description: 'You are already friends with this user.',
-          variant: 'destructive',
-        });
-      } else {
-        toast({
-          title: 'Request pending',
-          description: 'A friend request is already pending with this user.',
-          variant: 'destructive',
-        });
-      }
+    const state = addFriendState(existing ?? [], user.id, friendId);
+    if (state !== 'send') {
+      toast(
+        state === 'already-friends'
+          ? { title: 'Already friends', description: 'You are already friends with this user.', variant: 'destructive' }
+          : state === 'they-asked-you'
+            ? { title: 'They already asked you', description: 'Open Friend requests or the bell to accept.' }
+            : { title: 'Request pending', description: 'You already sent this user a friend request.', variant: 'destructive' },
+      );
       setLoading(false);
       return;
     }
@@ -100,6 +97,11 @@ export const AddFriendDialog = ({ compact = false }: { compact?: boolean }) => {
         title: 'Friend request sent!',
         description: 'Your friend request has been sent.',
       });
+      queryClient.invalidateQueries({ queryKey: ['friend-requests', user.id] });
+      // The server writes the alert text itself; it only goes out for a real pending request.
+      supabase.functions
+        .invoke('send-push-notification', { body: { userId: friendId, kind: 'friend_request' } })
+        .catch(() => {});
       setOpen(false);
       setEmail('');
       setSearchResults([]);
