@@ -71,19 +71,10 @@ const isStandaloneApp = (): boolean => {
                           window.matchMedia('(display-mode: fullscreen)').matches ||
                           (window.navigator as any).standalone === true;
   const isElectron = !!(window as any).electronAPI?.isElectron || window.location.protocol === 'file:';
-  
-  let wasStandalone = false;
-  try {
-    wasStandalone = localStorage.getItem('auradesk-is-standalone') === 'true';
-  } catch (e) {}
-  
-  const result = isNative || isStandalonePWA || isElectron || wasStandalone;
-  
-  if (result && !wasStandalone) {
-    try { localStorage.setItem('auradesk-is-standalone', 'true'); } catch (e) {}
-  }
-  
-  return result;
+
+  // Only the current app shell skips the landing page. A remembered standalone
+  // session must not send an ordinary later browser visit straight to login.
+  return isNative || isStandalonePWA || isElectron;
 };
 
 const RootRoute = () => {
@@ -104,7 +95,6 @@ const RootRoute = () => {
     const handleChange = () => {
       if (mediaQuery.matches || fullscreenQuery.matches) {
         setIsStandalone(true);
-        try { localStorage.setItem('auradesk-is-standalone', 'true'); } catch (e) {}
       }
     };
     
