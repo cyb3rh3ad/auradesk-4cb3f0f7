@@ -24,26 +24,17 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Set the desktop release version
+        run: npm version 1.0.${{ github.run_number }} --no-git-tag-version
+
       - name: Build web app
         run: npm run build
 
       - name: Build Electron app
         run: npx electron-builder --win --config electron-builder.json
 
-      - name: List release folder
-        run: Get-ChildItem -Path release -Recurse
-        shell: pwsh
-
-      - name: Find and copy EXE
-        run: |
-          $exe = Get-ChildItem -Path release -Filter "*.exe" -Recurse | Select-Object -First 1
-          if ($exe) {
-            Copy-Item -Path $exe.FullName -Destination "release/AuraDesk-Setup.exe" -Force
-            Write-Host "Copied $($exe.Name) to AuraDesk-Setup.exe"
-          } else {
-            Write-Host "No EXE found, listing all files:"
-            Get-ChildItem -Path release -Recurse
-          }
+      - name: Verify installer and automatic update files
+        run: Get-Item release/AuraDesk-Setup.exe, release/AuraDesk-Setup.exe.blockmap, release/latest.yml
         shell: pwsh
 
       - name: Upload Windows artifact
@@ -52,7 +43,7 @@ jobs:
           name: AuraDesk-Windows
           path: release/AuraDesk-Setup.exe
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -62,8 +53,11 @@ jobs:
           body: |
             ## AuraDesk Windows Installer
             
-            Download and run `AuraDesk-Setup.exe` to install AuraDesk on Windows.
-          files: release/AuraDesk-Setup.exe
+            Download and run `AuraDesk-Setup.exe` for a new installation. Existing installations update automatically.
+          files: |
+            release/AuraDesk-Setup.exe
+            release/AuraDesk-Setup.exe.blockmap
+            release/latest.yml
           draft: false
           prerelease: false
         env:

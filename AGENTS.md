@@ -36,6 +36,8 @@
 
 ## Build
 - The service worker never caches backend responses. Why: stale and cross-account data.
+- `startAppUpdates` is the only app service-worker registrar; it auto-updates published web/home-screen apps, never registers in development, previews, frames or native file shells, and supports `?sw=off`. Why: automatic updates without stale preview or cross-app workers.
+- Windows auto-updates use the `windows` release channel and publish the installer, blockmap and `latest.yml` together. Why: Android releases share the repository and must not hide desktop updates.
 - Build tools (Electron, Capacitor CLI, PWA plugin) stay in devDependencies, and all `@capacitor/*` packages stay on the same major. Why: scan noise and broken phone builds.
 
 ## Home

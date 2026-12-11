@@ -16,6 +16,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [x] Center message alerts with safe-area spacing on phones and tablets.
 - [x] Allow portrait and landscape in browser installs and native Android/iOS build configuration.
 
+## Automatic updates
+- [x] Home-screen and published browser apps update and refresh automatically without reinstalling.
+- [x] Windows desktop releases include updater metadata, download in the background, and install on restart.
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.

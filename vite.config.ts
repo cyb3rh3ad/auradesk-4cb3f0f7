@@ -18,22 +18,29 @@ export default defineConfig(({ mode }) => {
       mode === "development" && componentTagger(),
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'auto',
+        injectRegister: null,
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // Only Vite's hashed, same-origin assets are precached.
+          globPatterns: ['assets/**/*.{js,css,ico,png,svg,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          // Import custom push notification handler into the service worker
-          // Use absolute path for mobile compatibility
           importScripts: ['push-handler.js'],
-          // Never cache OAuth redirect routes
-          navigateFallbackDenylist: [/^\/~oauth/],
+          // Hash routing needs no HTML fallback; navigations always prefer the network.
+          navigateFallback: null,
           runtimeCaching: [
-            // Backend answers are never cached: they are private and must be fresh.
             {
-              urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/,
+              urlPattern: ({ request, url }) => request.mode === 'navigate' && !url.pathname.startsWith('/~oauth'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'app-pages',
+                networkTimeoutSeconds: 3,
+              },
+            },
+            // Backend answers are never cached: only same-origin app images are reusable.
+            {
+              urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === 'image',
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'images-cache',

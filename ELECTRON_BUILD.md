@@ -31,6 +31,10 @@ npx electron-builder --win --dir
 npx electron-builder --win
 ```
 
+## Automatic Windows updates
+
+GitHub Windows releases must contain `AuraDesk-Setup.exe`, `AuraDesk-Setup.exe.blockmap`, and `latest.yml` together. Existing installations check in the background, download updates automatically, and apply them on the next restart. The release workflow assigns a new version on every run so the updater can recognize it.
+
 ## macOS
 
 ```bash

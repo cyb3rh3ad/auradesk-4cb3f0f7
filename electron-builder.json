@@ -30,6 +30,7 @@
     "icon": "public/icon.png"
   },
   "nsis": {
+    "artifactName": "AuraDesk-Setup.${ext}",
     "oneClick": false,
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
@@ -46,5 +47,11 @@
     "target": ["AppImage", "deb"],
     "icon": "public/icon.png",
     "category": "Office"
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "cyb3rh3ad",
+    "repo": "auradesk-4cb3f0f7",
+    "releaseType": "release"
   }
 }

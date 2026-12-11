@@ -9,6 +9,7 @@ const {
   getAlwaysOnTop,
   isCallWindowOpen,
 } = require('./callWindow.cjs');
+const { startDesktopAutoUpdates } = require('./autoUpdate.cjs');
 
 // Optional auto-updater
 let autoUpdater = null;
@@ -182,9 +183,9 @@ function createWindow() {
     const indexPath = path.join(distPath, 'index.html');
     mainWindow.loadFile(indexPath);
     
-    // Setup auto-updater
-    if (autoUpdater) {
-      autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    // Windows downloads updates in the background and installs them on restart.
+    if (autoUpdater && process.platform === 'win32') {
+      startDesktopAutoUpdates(autoUpdater);
     }
   }
 
