@@ -251,7 +251,7 @@ const Landing = () => {
             </div>
 
             <h1 className="lp-title mx-auto mt-6 max-w-4xl text-balance text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-6xl lg:text-[5.25rem]">
-              The workspace your team <span className="text-cosmic">actually enjoys</span>
+              The all-in-one workspace for <span className="text-cosmic">modern teams</span>
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground md:text-xl">
