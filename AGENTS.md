@@ -32,7 +32,6 @@
 - Chat and channel history load in pages of `MESSAGE_PAGE_SIZE`, newest first, with "Load older messages". Why: fixed caps hid messages.
 - A finished chat call is one `messages` row written by the caller via `src/lib/callLog.ts`; team calls leave none. Why: one entry per call.
 - Scheduled messages: a `pg_cron` job armed by an insert trigger, unscheduling itself when idle. Why: no idle polling.
-- Files page names go through `storedFileName`/`displayFileName` in `src/lib/fileNames.ts`. Why: storage rejects č, # and emoji.
 
 ## Friend requests
 - Pending requests are read with `my_friend_requests` and accepted with `accept_friend_request`; declining or cancelling deletes the row. Browsers cannot update `friendships` or insert anything but `pending`. Why: senders could accept their own request; strangers' profiles are unreadable.
