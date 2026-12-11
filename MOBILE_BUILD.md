@@ -44,10 +44,13 @@ This guide explains how to build AuraDesk for iOS and Android using Capacitor.
    npm run build
    ```
 
-5. **Sync to native platforms**
+5. **Sync to native platforms and enable rotation**
    ```bash
    npx cap sync
+   node scripts/configure-mobile-orientation.mjs
    ```
+
+   This keeps portrait and both landscape orientations enabled on phones and tablets. Run the orientation command again after regenerating either native platform. On iPad, all four orientations remain enabled so iPad multitasking stays supported.
 
 ## Development with Hot Reload
 

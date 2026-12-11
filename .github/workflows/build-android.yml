@@ -43,6 +43,9 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Enable portrait and landscape rotation
+        run: node scripts/configure-mobile-orientation.mjs
+
       # ===== Apply Premium Native AuraDesk Branding =====
       
       - name: Install ImageMagick for icon generation

@@ -7,7 +7,7 @@
   "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "background_color": "#0c0a14",
   "theme_color": "#0c0a14",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "scope": "/",
   "lang": "en",
   "categories": ["productivity", "business", "utilities"],

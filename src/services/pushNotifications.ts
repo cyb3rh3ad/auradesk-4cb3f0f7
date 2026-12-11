@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications, Token, PushNotificationSchema, ActionPerformed } from '@capacitor/push-notifications';
 import { supabase } from '@/integrations/supabase/client';
+import { toast } from '@/hooks/use-toast';
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -109,13 +110,11 @@ class PushNotificationService {
 
   private handleForegroundNotification(notification: PushNotificationSchema): void {
     console.log('Foreground notification:', notification.title, notification.body);
-    
-    if (typeof window !== 'undefined' && (window as any).showToast) {
-      (window as any).showToast({
-        title: notification.title || 'Notification',
-        description: notification.body,
-      });
-    }
+
+    toast({
+      title: notification.title || 'Notification',
+      description: notification.body,
+    });
   }
 
   private handleNotificationAction(action: ActionPerformed): void {

@@ -12,6 +12,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 ## Landing page
 - [x] Premium redesign with the same message, sections, prices and download options.
 
+## Mobile layout
+- [x] Center message alerts with safe-area spacing on phones and tablets.
+- [x] Allow portrait and landscape in browser installs and native Android/iOS build configuration.
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.
