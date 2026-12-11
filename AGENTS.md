@@ -15,6 +15,7 @@
 - Ringing uses one realtime channel per person (`callUserTopic`) with signals sent by `httpSend`; rules and timings live in `src/lib/callSignals.ts`. Why: per-conversation channels missed new conversations and device-clock checks dropped invitations.
 - The call room must stay mounted while a call is active (hide it, don't unmount), and only a hang-up ends a call; a dropped connection rejoins. Why: unmounting disconnects and used to end the call for both people.
 - `livekit-token` only issues tokens for room names `call-|team-call-|voice-|meeting-<uuid>` after checking membership as the caller. Why: otherwise anyone signed in could join any call.
+- Call rooms get their token via `takeCallToken` (prefetched while ringing or on call-button hover); tiles are squares sized by `callGrid`. Why: fast joins, no scrolling.
 - Tests run with `bunx vitest run`; vitest is pinned to v3 because v4+ needs a newer Vite.
 
 ## Plans, limits and payments
@@ -33,7 +34,7 @@
 - Scheduled messages are delivered by a `pg_cron` job that a trigger arms on insert and that unschedules itself when nothing is waiting. Why: no polling cost while idle.
 
 ## Friend requests
-- Pending requests are read with `my_friend_requests` and accepted with `accept_friend_request`; declining or cancelling deletes the row. Browsers cannot update `friendships` or insert anything but `pending`. Why: the sender could accept their own request, and a stranger's profile is not readable before acceptance.
+- Pending requests are read with `my_friend_requests` and accepted with `accept_friend_request`; declining or cancelling deletes the row. Browsers cannot update `friendships` or insert anything but `pending`. Why: senders could accept their own request; strangers' profiles are unreadable.
 - `useFriendRequests` (key `['friend-requests', userId]`) is shared by the bell and chat; `useFriendRequestsLive` is mounted once, in the bell. Why: one realtime channel and one arrival alert.
 - Alerting a stranger about a request goes through `send-push-notification` with `kind: "friend_request"`, whose text is written on the server. Why: free text to strangers was a phishing tool.
 
@@ -54,11 +55,11 @@
 - Home lists private chats only through `homeConversations` (current friends, not blocked either way) fed by `useHomeContacts`. Why: removed or blocked people must disappear from Home live.
 
 ## Layout
-- Never put a blanket `transform` on `[data-state]` elements in `src/index.css`. Why: it overrides the translate utilities that centre dialogs and pushed every pop-up off-screen.
+- Never put a blanket `transform` on `[data-state]` elements in `src/index.css`. Why: it pushed every dialog off-centre.
 - Pages outside the app frame (auth, legal, reset, join, landing) are `absolute inset-0 overflow-y-auto`, not `min-h-screen`. Why: `html`, `body` and `#root` never scroll, so taller content was unreachable on short screens.
-- The on-screen keyboard is tracked only by `useKeyboardVisibility` (started in `main.tsx`, rules in `src/lib/keyboard.ts`): it compares against the tallest height seen per orientation, never `window.innerHeight`, and sizes `#root` via `--app-height`. Why: on Android the window shrinks with the keyboard, so the old check never fired.
+- The on-screen keyboard is tracked only by `useKeyboardVisibility` (started in `main.tsx`, rules in `src/lib/keyboard.ts`): it compares against the tallest height seen per orientation, never `window.innerHeight`, and sizes `#root` via `--app-height`. Why: on Android the window shrinks with the keyboard.
 - The web manifest's `display` is `standalone`, never `fullscreen`. Why: full-screen Android apps are not resized for the keyboard.
 - Keep `@capacitor/keyboard` with `resizeOnFullScreen: true`; its window events feed `useKeyboardVisibility`. Why: newer Android draws the keyboard over the app.
 
 ## Database rules
-- A policy on table A that reads table B, whose own policy reads A, fails with "infinite recursion"; check ownership through a `SECURITY DEFINER` helper (`created_conversation`, `created_meeting`). Why: new chats and meeting invites were left without members.
+- A policy on table A that reads table B, whose own policy reads A, fails with "infinite recursion"; check ownership through a `SECURITY DEFINER` helper (`created_conversation`, `created_meeting`). Why: new chats had no members.

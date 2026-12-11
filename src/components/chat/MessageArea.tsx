@@ -89,7 +89,8 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   const { user } = useAuth();
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
-  const { startCall: initiateCall } = useCall();
+  const { startCall: initiateCall, prepareCall } = useCall();
+  const warmCall = () => { if (conversationId) prepareCall(conversationId); };
   const [input, setInput] = useState('');
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [replyTo, setReplyTo] = useState<{ id: string; content: string; senderName: string } | null>(null);
@@ -484,10 +485,10 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
               <Pin className="w-4 h-4" />
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onClick={() => handleStartCall(false)}>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onPointerEnter={warmCall} onFocus={warmCall} onClick={() => handleStartCall(false)}>
             <Phone className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onClick={() => handleStartCall(true)}>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onPointerEnter={warmCall} onFocus={warmCall} onClick={() => handleStartCall(true)}>
             <Video className="w-4 h-4" />
           </Button>
           {!isGroup && otherUserId && (

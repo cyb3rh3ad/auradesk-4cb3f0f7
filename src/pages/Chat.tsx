@@ -29,7 +29,7 @@ const Chat = () => {
   const { conversations, loading: convoLoading, refetch } = useConversations();
   const { getUnreadCount, markAsRead } = useUnreadMessages();
   const { getStatus } = usePresenceContext();
-  const { startCall } = useCall();
+  const { startCall, prepareCall } = useCall();
   
   const initialConversation = searchParams.get('conversation');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialConversation);
@@ -146,6 +146,7 @@ const Chat = () => {
                     variant="ghost"
                     size="icon"
                     className="h-9 w-9 rounded-xl text-muted-foreground"
+                    onPointerEnter={() => selectedConversationId && prepareCall(selectedConversationId)}
                     onClick={() => selectedConversationId && startCall(selectedConversationId, getConversationName(), false)}
                   >
                     <Phone className="w-4 h-4" />
@@ -154,6 +155,7 @@ const Chat = () => {
                     variant="ghost"
                     size="icon"
                     className="h-9 w-9 rounded-xl text-muted-foreground"
+                    onPointerEnter={() => selectedConversationId && prepareCall(selectedConversationId)}
                     onClick={() => selectedConversationId && startCall(selectedConversationId, getConversationName(), true)}
                   >
                     <Video className="w-4 h-4" />

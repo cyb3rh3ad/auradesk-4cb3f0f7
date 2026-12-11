@@ -4,6 +4,7 @@ import { callRoomName } from '@/lib/callSignals';
 import { ResizableCallWindow } from './ResizableCallWindow';
 import { HybridCallRoom } from './HybridCallRoom';
 import { useAuth } from '@/contexts/AuthContext';
+import { callParticipantName } from '@/lib/callConnection';
 import { useElectronCallWindow } from '@/hooks/useElectronCallWindow';
 
 /**
@@ -61,7 +62,7 @@ export const GlobalCallOverlay = () => {
     return null;
   }
 
-  const participantName = user.email?.split('@')[0] || 'User';
+  const participantName = callParticipantName(user.email);
   const roomName = callRoomName(activeCall);
 
   return (

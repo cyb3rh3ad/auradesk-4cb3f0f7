@@ -13,7 +13,9 @@ import {
   callUserTopic,
   shouldEndForEveryone,
   teamCallKey,
+  callRoomName,
 } from '@/lib/callSignals';
+import { prefetchCallToken, callParticipantName } from '@/lib/callConnection';
 import { CallOutcome, callOutcome, callSeconds, encodeCallLog } from '@/lib/callLog';
 
 interface CallInvitation {
@@ -42,6 +44,8 @@ interface ActiveCall {
 interface CallContextType {
   startCall: (conversationId: string, conversationName: string, isVideo: boolean) => Promise<void>;
   startTeamCall: (teamId: string, teamName: string, isVideo: boolean) => Promise<void>;
+  /** Call when a chat call is about to be started (pointing at the call button), so it connects faster. */
+  prepareCall: (conversationId: string) => void;
   endCurrentCall: () => void;
   activeCall: ActiveCall | null;
 }
@@ -144,6 +148,8 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     switch (signal.type) {
       case 'invitation':
         if (fromMe || active) return;
+        // Get ready to join while it rings, so answering connects straight away.
+        prefetchCallToken(callRoomName(signal), callParticipantName(user.email));
         setIncomingCall({
           callerId: signal.fromUserId,
           callerName: signal.callerName || 'Someone',
@@ -362,6 +368,13 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     [beginCall],
   );
 
+  const prepareCall = useCallback(
+    (conversationId: string) => {
+      if (user && !activeCallRef.current) prefetchCallToken(callRoomName({ conversationId }), callParticipantName(user.email));
+    },
+    [user?.id, user?.email],
+  );
+
   const endCurrentCall = useCallback(() => {
     stopRinging();
     const current = activeCallRef.current;
@@ -408,7 +421,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   }, [user, sendSignal, setIncomingCall]);
 
   return (
-    <CallContext.Provider value={{ startCall, startTeamCall, endCurrentCall, activeCall }}>
+    <CallContext.Provider value={{ startCall, startTeamCall, prepareCall, endCurrentCall, activeCall }}>
       {children}
 
       <IncomingCallDialog

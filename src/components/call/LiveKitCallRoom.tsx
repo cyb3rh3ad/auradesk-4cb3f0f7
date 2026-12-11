@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   LiveKitRoom,
   useRoomContext,
@@ -12,7 +12,8 @@ import {
 } from '@livekit/components-react';
 import '@livekit/components-styles';
 import { RoomEvent, Track, DisconnectReason, VideoPresets, type RoomOptions } from 'livekit-client';
-import { supabase } from '@/integrations/supabase/client';
+import { takeCallToken } from '@/lib/callConnection';
+import { callGrid, CALL_TILE_GAP } from '@/lib/callGrid';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff } from 'lucide-react';
@@ -99,26 +100,21 @@ export function LiveKitCallRoom({
       setIsLoading(true);
       setError(null);
 
-      const { data, error: fnError } = await supabase.functions.invoke('livekit-token', {
-        body: { roomName, participantName },
-      });
+      // Already fetched while ringing or when the call button was pointed at, when possible.
+      const data = await takeCallToken(roomName, participantName);
 
       if (!mountedRef.current) return;
 
-      if (fnError) {
-        // A refusal (not part of this call) will not change on retry.
-        const status = (fnError as any)?.context?.status;
-        if (status === 403) {
-          setCanRetry(false);
-          setError("You're not part of this call.");
-          setIsLoading(false);
-          return;
-        }
-        throw new Error(fnError.message || 'Failed to get call token');
+      // A refusal (not part of this call) will not change on retry.
+      if (data.status === 403) {
+        setCanRetry(false);
+        setError("You're not part of this call.");
+        setIsLoading(false);
+        return;
       }
 
-      if (!data?.token || !data?.url) {
-        throw new Error(data?.error || 'Invalid response from call server');
+      if (!data.token || !data.url) {
+        throw new Error(data.error || 'Invalid response from call server');
       }
 
       connectedRef.current = false;
@@ -302,6 +298,20 @@ function CallUI({
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(!initialVideo);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+
+  // The tiles are sized from the room actually left for them, so they stay square and never scroll.
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => setStage({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setCallDuration((d) => d + 1), 1000);
@@ -374,7 +384,7 @@ function CallUI({
 
   const remoteParticipants = participants.filter((p) => !p.isLocal);
   const isCompact = pipMode === 'mini' || pipMode === 'small';
-  const anyVideo = participants.some((p) => !!videoFor(p.identity));
+  const grid = callGrid(participants.length, stage.width, stage.height);
 
   return (
     <div className="flex flex-col h-full relative overflow-hidden">
@@ -416,93 +426,88 @@ function CallUI({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex items-center justify-center relative z-10 p-4 overflow-auto">
-        <div
-          className={cn(
-            "grid gap-3 w-full",
-            anyVideo ? "max-w-5xl" : "max-w-2xl",
-            participants.length <= 1 ? "grid-cols-1" : anyVideo ? "grid-cols-1 sm:grid-cols-2" : participants.length <= 2 ? "grid-cols-1" : "grid-cols-2",
-          )}
-        >
-          <AnimatePresence mode="popLayout">
-            {participants.map((participant) => {
-              const isSpeaking = participant.isSpeaking;
-              const name = participant.name || participant.identity || 'User';
-              const hasMic = participant.isMicrophoneEnabled;
-              const video = videoFor(participant.identity);
-              const label = `${name}${participant.isLocal ? ' (You)' : ''}`;
+      <div className="flex-1 min-h-0 relative z-10">
+        <div ref={stageRef} className="absolute inset-3 flex items-center justify-center">
+          <div
+            className="flex flex-wrap justify-center content-center"
+            style={{ gap: CALL_TILE_GAP, width: grid.cols * grid.size + CALL_TILE_GAP * (grid.cols - 1) }}
+          >
+            <AnimatePresence mode="popLayout">
+              {participants.map((participant) => {
+                const isSpeaking = participant.isSpeaking;
+                const name = participant.name || participant.identity || 'User';
+                const hasMic = participant.isMicrophoneEnabled;
+                const video = videoFor(participant.identity);
+                const label = `${name}${participant.isLocal ? ' (You)' : ''}`;
+                const avatar = Math.round(Math.max(28, Math.min(112, grid.size * 0.38)));
+                const roomy = grid.size >= 120;
 
-              return (
-                <motion.div
-                  key={participant.identity}
-                  layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  data-testid="call-tile"
-                  className={cn(
-                    "relative flex flex-col items-center justify-center rounded-2xl overflow-hidden",
-                    "bg-card/50 backdrop-blur-sm border border-border/30",
-                    isSpeaking && "ring-2 ring-primary/50",
-                    anyVideo ? "aspect-video" : isCompact ? "p-3" : "p-6",
-                  )}
-                >
-                  {video && isTrackReference(video) ? (
-                    <>
+                return (
+                  <motion.div
+                    key={participant.isLocal ? 'local' : participant.identity}
+                    layout
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    data-testid="call-tile"
+                    aria-label={label}
+                    style={{ width: grid.size, height: grid.size }}
+                    className={cn(
+                      "relative shrink-0 flex items-center justify-center overflow-hidden transition-shadow",
+                      roomy ? "rounded-2xl" : "rounded-xl",
+                      "bg-gradient-to-br from-card to-muted/40 border border-border/40",
+                      isSpeaking && "border-primary shadow-[0_0_0_2px_hsl(var(--primary)),0_0_28px_-6px_hsl(var(--primary)/0.7)]",
+                    )}
+                  >
+                    {video && isTrackReference(video) ? (
                       <VideoTrack
                         trackRef={video}
                         className="absolute inset-0 w-full h-full object-cover"
                         style={participant.isLocal ? { transform: 'scaleX(-1)' } : undefined}
                       />
-                      <div className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-gradient-to-t from-black/70 to-transparent flex items-center gap-1.5">
-                        {!hasMic && <MicOff className="w-3 h-3 text-red-400" />}
-                        <span className="text-xs text-white font-medium truncate">{label}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
+                    ) : (
                       <div className="relative">
-                        <Avatar className={cn("border-2 border-border/50", isCompact ? "h-12 w-12" : "h-20 w-20")}>
-                          <AvatarFallback className={cn("bg-primary/10 text-primary font-semibold", isCompact ? "text-sm" : "text-xl")}>
+                        <Avatar className="border-2 border-border/50" style={{ width: avatar, height: avatar }}>
+                          <AvatarFallback className="bg-primary/15 text-primary font-semibold" style={{ fontSize: Math.round(avatar * 0.36) }}>
                             {getInitials(name)}
                           </AvatarFallback>
                         </Avatar>
-
                         {isSpeaking && (
                           <motion.div
-                            className="absolute inset-[-4px] rounded-full border-2 border-primary/60"
-                            animate={{ scale: [1, 1.15, 1], opacity: [0.6, 0.2, 0.6] }}
+                            className="absolute inset-[-5px] rounded-full border-2 border-primary/60"
+                            animate={{ scale: [1, 1.12, 1], opacity: [0.7, 0.2, 0.7] }}
                             transition={{ duration: 1.2, repeat: Infinity }}
                           />
                         )}
-
-                        {!hasMic && (
-                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-destructive rounded-full flex items-center justify-center">
-                            <MicOff className="w-3 h-3 text-white" />
-                          </div>
-                        )}
                       </div>
+                    )}
 
-                      {!isCompact && (
-                        <p className="mt-3 text-sm font-medium text-foreground/80 truncate max-w-[160px]">{label}</p>
-                      )}
-                    </>
-                  )}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-
-          {remoteParticipants.length === 0 && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center p-6 text-center">
-              <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
-                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-              </div>
-              <p className="text-sm text-muted-foreground">Waiting for others to join...</p>
-            </motion.div>
-          )}
+                    {roomy ? (
+                      <div className="absolute left-2 bottom-2 max-w-[calc(100%-1rem)] flex items-center gap-1.5 rounded-md bg-black/55 px-2 py-1 backdrop-blur-sm">
+                        {!hasMic && <MicOff className="w-3 h-3 shrink-0 text-red-400" />}
+                        <span className="text-xs text-white font-medium truncate">{label}</span>
+                      </div>
+                    ) : (
+                      !hasMic && (
+                        <div className="absolute right-1 bottom-1 w-5 h-5 bg-destructive rounded-full flex items-center justify-center">
+                          <MicOff className="w-3 h-3 text-white" />
+                        </div>
+                      )
+                    )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
+
+      {remoteParticipants.length === 0 && (
+        <div className="relative z-10 shrink-0 flex items-center justify-center gap-2 pt-1 text-xs text-muted-foreground">
+          <Loader2 className="w-3 h-3 animate-spin" />
+          Waiting for others to join...
+        </div>
+      )}
 
       <div className={cn("relative z-10 flex items-center justify-center gap-4 pb-6 pt-3", isCompact && "pb-3 pt-2 gap-3")}>
         <Button
