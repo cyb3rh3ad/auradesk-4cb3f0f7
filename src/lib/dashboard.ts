@@ -1,13 +1,16 @@
 import type { Conversation } from '@/hooks/useConversations';
 import type { Meeting } from '@/hooks/useMeetings';
+import { parseCallLog, callLogText } from '@/lib/callLog';
 
 export function conversationDetails(conversation: Conversation, userId?: string) {
   const other = conversation.members?.find(member => member.user_id !== userId);
+  const last = conversation.last_message;
+  const call = parseCallLog(last?.content);
   return {
     name: conversation.is_group ? conversation.name || 'Unnamed group' : other?.profiles?.full_name || other?.profiles?.email || 'Private chat',
     avatar: conversation.is_group ? undefined : other?.profiles?.avatar_url || undefined,
     userId: conversation.is_group ? undefined : other?.user_id,
-    preview: conversation.last_message?.content || 'No messages yet',
+    preview: call ? callLogText(call, last?.sender_id === userId) : last?.content || 'No messages yet',
   };
 }
 

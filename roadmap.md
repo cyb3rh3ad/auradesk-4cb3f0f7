@@ -24,6 +24,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [x] Friend requests window in Chats (Received / Sent), requests in the bell with Accept and Decline, alert on arrival.
 - [ ] Press Accept / Decline / Cancel end to end and confirm the live arrival alert — needs a second account; only the owner's real requests existed, so they were not pressed.
 
+## Typing dots and call history
+- [x] Typing dots appear as a bubble at the bottom of the chat; finished, missed and declined calls stay in the chat and in chat previews.
+- [ ] Confirm with a real call between two accounts — checked here with imitated typing and call entries only.
+
 ## Keyboard
 - [x] Bottom menu hides and the screen ends at the keyboard on phones and tablets; top bar steps aside when little height is left.
 - [x] Home-screen app no longer installs in full-screen mode (Android could not lift the app above the keyboard there).

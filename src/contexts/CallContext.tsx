@@ -14,6 +14,7 @@ import {
   shouldEndForEveryone,
   teamCallKey,
 } from '@/lib/callSignals';
+import { CallOutcome, callOutcome, callSeconds, encodeCallLog } from '@/lib/callLog';
 
 interface CallInvitation {
   callerId: string;
@@ -67,6 +68,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   const activeCallRef = useRef<ActiveCall | null>(null);
   const incomingRef = useRef<CallInvitation | null>(null);
   const answeredRef = useRef(false);
+  const answeredAtRef = useRef<number | null>(null);
   const ringIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const ownChannelRef = useRef<Channel | null>(null);
   const sendChannelsRef = useRef<Map<string, Channel>>(new Map());
@@ -80,6 +82,27 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     incomingRef.current = call;
     setIncomingCallState(call);
   }, []);
+
+  // The caller leaves one entry in the conversation when a call finishes, so missed and past calls
+  // stay visible there. Team calls have no conversation and leave none.
+  const logCall = useCallback(
+    (call: ActiveCall, outcome: CallOutcome) => {
+      const seconds = outcome === 'completed' ? callSeconds(answeredAtRef.current, Date.now()) : 0;
+      answeredAtRef.current = null;
+      if (!user || !call.isCaller || call.roomName) return;
+      supabase
+        .from('messages')
+        .insert({
+          conversation_id: call.conversationId,
+          sender_id: user.id,
+          content: encodeCallLog({ isVideo: call.isVideo, outcome, seconds }),
+        })
+        .then(({ error }) => {
+          if (error) console.error('[Call] Could not save the call to the chat:', error);
+        });
+    },
+    [user?.id],
+  );
 
   const stopRinging = useCallback(() => {
     if (ringIntervalRef.current) {
@@ -143,6 +166,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
         if (incoming?.conversationId === signal.conversationId) setIncomingCall(null);
         if (active?.conversationId === signal.conversationId && !active.isGroup) {
           stopRinging();
+          logCall(active, callOutcome({ answered: answeredRef.current }));
           answeredRef.current = false;
           setActiveCall(null);
           toast({ title: 'Call ended' });
@@ -157,6 +181,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
         }
         if (active?.conversationId === signal.conversationId) {
           answeredRef.current = true;
+          if (!answeredAtRef.current) answeredAtRef.current = Date.now();
           stopRinging();
         }
         break;
@@ -173,6 +198,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
           !answeredRef.current
         ) {
           stopRinging();
+          logCall(active, callOutcome({ answered: false, declined: true }));
           setActiveCall(null);
           toast({ title: 'Call declined' });
         }
@@ -254,6 +280,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
 
       // Open the call window right away; the details below arrive a moment later.
       answeredRef.current = false;
+      answeredAtRef.current = null;
       setIncomingCall(null);
       setActiveCall({ conversationId: key, conversationName: name, isVideo, isCaller: true, isGroup: !!roomName, peerIds: [], roomName });
 
@@ -301,6 +328,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
           stopRinging();
           sendSignal(peerIds, { type: 'cancelled', conversationId: key });
           if (!isGroup) {
+            logCall(current, callOutcome({ answered: false }));
             setActiveCall(null);
             toast({ title: 'No answer', description: `${name} didn't pick up.` });
           }
@@ -309,7 +337,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
         sendSignal(peerIds, invitation);
       }, RING_INTERVAL_MS);
     },
-    [user, sendSignal, sendCallPushNotification, stopRinging, setActiveCall, setIncomingCall, toast],
+    [user, sendSignal, sendCallPushNotification, stopRinging, setActiveCall, setIncomingCall, toast, logCall],
   );
 
   const startCall = useCallback(
@@ -344,11 +372,12 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
       if (shouldEndForEveryone(current.isGroup)) {
         sendSignal(current.peerIds, { type: 'ended', conversationId: current.conversationId });
       }
+      logCall(current, callOutcome({ answered: answeredRef.current }));
     }
     answeredRef.current = false;
     setActiveCall(null);
     setIncomingCall(null);
-  }, [sendSignal, stopRinging, setActiveCall, setIncomingCall]);
+  }, [sendSignal, stopRinging, setActiveCall, setIncomingCall, logCall]);
 
   const handleAcceptCall = useCallback(() => {
     const call = incomingRef.current;

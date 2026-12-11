@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { playMessageNotification } from '@/utils/notificationSound';
+import { parseCallLog } from '@/lib/callLog';
 import { MESSAGE_PAGE_SIZE, hasMorePages } from '@/lib/paging';
 
 export interface Message {
@@ -178,7 +179,7 @@ export const useMessages = (conversationId: string | null) => {
           
           const newMessage = payload.new as Message;
           
-          if (newMessage.sender_id !== user?.id) {
+          if (newMessage.sender_id !== user?.id && !parseCallLog(newMessage.content)) {
             playMessageNotification();
           }
           

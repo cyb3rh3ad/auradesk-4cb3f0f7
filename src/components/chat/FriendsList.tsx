@@ -12,6 +12,7 @@ import { usePresenceContext } from '@/contexts/PresenceContext';
 import { ChatSearchBar } from './ChatSearchBar';
 import { format, isToday, isYesterday } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
+import { parseCallLog, callLogText } from '@/lib/callLog';
 
 interface Friend {
   id: string;
@@ -218,6 +219,8 @@ export const FriendsList = ({ onSelectConversation, selectedConversationId, conv
   };
 
   const getPreviewText = (msg: { content: string; sender_id: string }) => {
+    const call = parseCallLog(msg.content);
+    if (call) return `📞 ${callLogText(call, msg.sender_id === user?.id)}`;
     if (msg.content.startsWith('[file:')) return '📎 Attachment';
     if (msg.content.startsWith('[voice:')) return '🎤 Voice message';
     const text = msg.content.replace(/^> .+?\n\n/, ''); // strip reply quote

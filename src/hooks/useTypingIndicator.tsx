@@ -13,6 +13,7 @@ export const useTypingIndicator = (conversationId: string | null) => {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isTypingRef = useRef(false);
+  const expiryRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   useEffect(() => {
     if (!conversationId || !user) return;
@@ -38,11 +39,15 @@ export const useTypingIndicator = (conversationId: string | null) => {
           }
         });
 
-        // Auto-remove after 10 seconds if no stop event received
+        // The dots disappear by themselves when no stop arrives (closed tab, lost connection).
+        const pending = expiryRef.current.get(userId);
+        if (pending) clearTimeout(pending);
+        expiryRef.current.delete(userId);
         if (isTyping) {
-          setTimeout(() => {
+          expiryRef.current.set(userId, setTimeout(() => {
+            expiryRef.current.delete(userId);
             setTypingUsers(prev => prev.filter(u => u.userId !== userId));
-          }, 10000);
+          }, 10000));
         }
       })
       .subscribe();
@@ -51,8 +56,12 @@ export const useTypingIndicator = (conversationId: string | null) => {
 
     return () => {
       supabase.removeChannel(channel);
+      expiryRef.current.forEach(clearTimeout);
+      expiryRef.current.clear();
+      setTypingUsers([]);
+      isTypingRef.current = false;
     };
-  }, [conversationId, user]);
+  }, [conversationId, user?.id]);
 
   const sendTypingEvent = useCallback(async (username: string) => {
     if (!channelRef.current || !user || !conversationId) return;

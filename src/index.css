@@ -176,7 +176,20 @@ html[data-keyboard-compact] .app-header-slot {
   
 }
 
+@keyframes typing-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
 @layer utilities {
+  .typing-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 9999px;
+    background: hsl(var(--muted-foreground));
+    animation: typing-dot 1.2s ease-in-out infinite;
+  }
+
   .gradient-primary {
     background: var(--gradient-primary);
   }

@@ -29,6 +29,7 @@
 ## Chat
 - `chat-files` is a private bucket; messages keep the stored object address and the UI opens it through `useChatFileUrl`. Why: files in private chats were public by link.
 - Chat and channel history load in pages of `MESSAGE_PAGE_SIZE`, newest first, with "Load older messages". Why: fixed caps hid messages.
+- A finished chat call is one `messages` row written only by the caller, encoded and read through `src/lib/callLog.ts`; team calls leave none. Why: one entry per call, and every preview must show it as a call, not raw text.
 - Scheduled messages are delivered by a `pg_cron` job that a trigger arms on insert and that unschedules itself when nothing is waiting. Why: no polling cost while idle.
 
 ## Friend requests

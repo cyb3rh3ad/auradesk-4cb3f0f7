@@ -28,6 +28,9 @@ import { renderFormattedMessage, extractFirstUrl } from '@/utils/messageFormatti
 import { playSendSound, playReceiveSound } from '@/utils/chatSounds';
 import { toast } from 'sonner';
 import { useAIAutoReply } from '@/hooks/useAIAutoReply';
+import { TypingBubble } from './TypingBubble';
+import { CallLogEntry } from './CallLogEntry';
+import { parseCallLog, type CallLog } from '@/lib/callLog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface MessageAreaProps {
@@ -168,7 +171,9 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
 
     if (newCount > prevCount && prevCount > 0) {
       const lastMsg = messages[newCount - 1];
-      if (lastMsg?.sender_id === user?.id) {
+      if (parseCallLog(lastMsg?.content)) {
+        // The call itself already made its sounds.
+      } else if (lastMsg?.sender_id === user?.id) {
         playSendSound();
       } else {
         playReceiveSound();
@@ -188,6 +193,12 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       });
     }
   }, [messages, scrollToBottom, isNearBottom, user?.id, getScrollContainer]);
+
+  // Keep the typing dots in view when the reader is already at the bottom.
+  const someoneTyping = typingUsers.length > 0;
+  useEffect(() => {
+    if (someoneTyping && isNearBottom()) requestAnimationFrame(scrollToBottom);
+  }, [someoneTyping, isNearBottom, scrollToBottom]);
 
   // Scroll to bottom when chat input is focused (keyboard opens)
   useEffect(() => {
@@ -336,6 +347,7 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   // Build grouped messages with date separators
   const groupedMessages: Array<
     | { type: 'date'; label: string }
+    | { type: 'call'; message: Message; log: CallLog }
     | { type: 'messages'; sender: any; sender_id: string; messages: Message[] }
   > = [];
 
@@ -354,13 +366,20 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       lastDateKey = dateKey;
     }
 
+    // A past call is its own entry, never part of someone's message group.
+    const callLog = message.deleted_at ? null : parseCallLog(message.content);
+    if (callLog) {
+      groupedMessages.push({ type: 'call', message, log: callLog });
+      return;
+    }
+
     const prevMessage = messages[index - 1];
     const isSameSender = prevMessage && prevMessage.sender_id === message.sender_id;
     const isWithinTimeframe = prevMessage &&
       (msgDate.getTime() - new Date(prevMessage.created_at).getTime()) < 60000;
     const isSameDay = prevMessage && new Date(prevMessage.created_at).toDateString() === dateKey;
 
-    if (isSameSender && isWithinTimeframe && isSameDay) {
+    if (isSameSender && isWithinTimeframe && isSameDay && !parseCallLog(prevMessage.content)) {
       const lastGroup = groupedMessages[groupedMessages.length - 1];
       if (lastGroup && lastGroup.type === 'messages') {
         lastGroup.messages.push(message);
@@ -539,6 +558,18 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
                   );
                 }
 
+                if (group.type === 'call') {
+                  return (
+                    <CallLogEntry
+                      key={group.message.id}
+                      log={group.log}
+                      fromViewer={group.message.sender_id === user?.id}
+                      at={group.message.created_at}
+                      onCallBack={() => handleStartCall(group.log.isVideo)}
+                    />
+                  );
+                }
+
                 const isOwn = group.sender_id === user?.id;
                 const senderName = group.sender?.full_name || group.sender?.email || 'Unknown';
                 const firstMessage = group.messages[0];
@@ -655,6 +686,7 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
                 );
               })
             )}
+            <TypingBubble names={typingUsers.map(u => u.username)} showNames={isGroup} />
           </div>
         </ScrollArea>
 
@@ -697,23 +729,6 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
               <button onClick={() => setReplyTo(null)} className="shrink-0 text-muted-foreground hover:text-foreground">
                 <X className="w-4 h-4" />
               </button>
-            </div>
-          </div>
-        )}
-
-        {/* Typing Indicator */}
-        {typingUsers.length > 0 && (
-          <div className="px-3 md:px-4 pt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <span className="font-medium text-foreground/70">
-                {typingUsers.map(u => u.username).join(', ')}
-              </span>
-              <span>is typing</span>
-              <span className="flex gap-0.5">
-                <span className="w-1 h-1 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1 h-1 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }} />
-                <span className="w-1 h-1 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }} />
-              </span>
             </div>
           </div>
         )}
