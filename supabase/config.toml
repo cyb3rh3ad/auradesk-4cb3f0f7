@@ -44,3 +44,6 @@ verify_jwt = false
 
 [functions.ai-auto-reply]
 verify_jwt = false
+
+[functions.landing-demo-reply]
+verify_jwt = false

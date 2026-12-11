@@ -4,6 +4,35 @@ import { Send, Mic, Video, Phone, PhoneOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  DEMO_LIMITS,
+  demoAiAllowed,
+  splitDemoSpeaker,
+} from "../../../supabase/functions/landing-demo-reply/demo";
+
+const AI_COUNT_KEY = "auradesk-demo-ai-replies";
+
+const aiRepliesSoFar = () => {
+  try {
+    return Number(sessionStorage.getItem(AI_COUNT_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+const countAiReply = () => {
+  try {
+    sessionStorage.setItem(AI_COUNT_KEY, String(aiRepliesSoFar() + 1));
+  } catch {
+    // Private browsing: the allowance simply isn't remembered.
+  }
+};
+
+const SPEAKERS = {
+  Sarah: { sender: "Sarah Chen", avatar: "SC" },
+  Alex: { sender: "Alex Rivera", avatar: "AR" },
+} as const;
 
 interface Message {
   id: number;
@@ -87,7 +116,7 @@ export const AppPreview = () => {
   const [call, setCall] = useState<{ kind: "voice" | "video"; seconds: number | null } | null>(null);
 
   const replyCount = useRef<Record<string, number>>({});
-  const timers = useRef<number[]>([]);
+  const alive = useRef(true);
   const listRef = useRef<HTMLDivElement>(null);
 
   const activeContact = contacts.find((c) => c.id === activeId) ?? contacts[0];
@@ -109,7 +138,12 @@ export const AppPreview = () => {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, activeId, typingId]);
 
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   // Ring briefly, then count the call time.
   useEffect(() => {
@@ -127,29 +161,64 @@ export const AppPreview = () => {
       return { ...prev, [contactId]: [...list, { ...message, id: list.length + 1 }] };
     });
 
-  const send = (content: string) => {
+  /** Asks the demo assistant for an answer; null means "use a canned one". */
+  const askAi = async (contactId: string, history: Message[]): Promise<string | null> => {
+    if (!demoAiAllowed(aiRepliesSoFar())) return null;
+    try {
+      const { data, error } = await supabase.functions.invoke("landing-demo-reply", {
+        body: {
+          contact: contactId,
+          messages: history.slice(-DEMO_LIMITS.historyMessages).map((m) => ({
+            from: m.sender === "You" ? "you" : "them",
+            text: m.content.slice(0, DEMO_LIMITS.messageChars),
+          })),
+        },
+      });
+      if (error || typeof data?.reply !== "string" || !data.reply) return null;
+      countAiReply();
+      return data.reply;
+    } catch {
+      return null;
+    }
+  };
+
+  const send = async (content: string) => {
     const contact = activeContact;
-    addMessage(contact.id, { sender: "You", content, avatar: "ME", time: now() });
+    const mine: Message = { id: 0, sender: "You", content, avatar: "ME", time: now() };
+    const history = [...(threads[contact.id] ?? []), mine];
+    addMessage(contact.id, mine);
     setTypingId(contact.id);
 
-    const t = window.setTimeout(() => {
+    // A real person never answers instantly, so keep a short minimum pause.
+    const [aiReply] = await Promise.all([
+      askAi(contact.id, history),
+      new Promise((resolve) => window.setTimeout(resolve, 900)),
+    ]);
+    if (!alive.current) return;
+
+    let reply = aiReply;
+    if (!reply) {
       const index = replyCount.current[contact.id] ?? 0;
       replyCount.current[contact.id] = index + 1;
-      addMessage(contact.id, {
-        sender: contact.name,
-        content: contact.replies[index % contact.replies.length],
-        avatar: contact.avatar,
-        time: now(),
-      });
-      setTypingId((current) => (current === contact.id ? null : current));
-    }, 1100);
-    timers.current.push(t);
+      reply = contact.replies[index % contact.replies.length];
+    }
+
+    const { speaker, text } = splitDemoSpeaker(reply);
+    const who = speaker ? SPEAKERS[speaker] : { sender: contact.name, avatar: contact.avatar };
+    const isGroup = contact.id === "3";
+    addMessage(contact.id, {
+      sender: isGroup && !speaker ? "Sarah Chen" : who.sender,
+      avatar: isGroup && !speaker ? "SC" : who.avatar,
+      content: text,
+      time: now(),
+    });
+    setTypingId((current) => (current === contact.id ? null : current));
   };
 
   const handleSend = () => {
     const text = inputValue.trim();
-    if (!text) return;
-    send(text);
+    if (!text || typingId === activeId) return;
+    void send(text);
     setInputValue("");
   };
 
@@ -350,6 +419,7 @@ export const AppPreview = () => {
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSend()}
+                  maxLength={DEMO_LIMITS.messageChars}
                   className="min-w-0 flex-1"
                 />
                 <Button
@@ -357,7 +427,7 @@ export const AppPreview = () => {
                   size="icon"
                   className="shrink-0"
                   aria-label="Send voice message"
-                  onClick={() => send("🎤 Voice message · 0:04")}
+                  onClick={() => typingId !== activeId && void send("🎤 Voice message · 0:04")}
                 >
                   <Mic className="h-4 w-4" />
                 </Button>

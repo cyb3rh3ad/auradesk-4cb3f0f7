@@ -21,6 +21,7 @@
 - Plans, promo codes and the AI and storage counters are written only by edge functions with the service role; browsers have read access at most. Why: people could give themselves paid plans.
 - Limit, promo and return-address rules live in `supabase/functions/_shared/rules.ts`, a pure file tested from `src/test/rules.test.ts`. Why: one tested source for the backend.
 - Every edge function that calls an AI model runs `countAiUse` from `_shared/aiQuota.ts` right after sign-in is verified. Why: the weekly limit is enforced on the backend only.
+- The one exception is `landing-demo-reply`, the public demo chat on the landing page: no sign-in, so personas live on the server and message, history and answer sizes are capped in its `demo.ts` (also imported by `AppPreview`, which falls back to canned replies). Why: strangers must be able to try it without it becoming an open AI endpoint.
 - Edge functions verify the caller with `auth.getUser(token)`; never decode the token by hand. Why: an unverified token let anyone pose as a paying customer.
 - Addresses handed to Stripe come from `appReturnUrl` (hash routes, published site as fallback). Why: plain paths land on the front page.
 - `send-push-notification` only notifies people the caller passes `can_see_user` for. Why: it was an open phishing tool.
