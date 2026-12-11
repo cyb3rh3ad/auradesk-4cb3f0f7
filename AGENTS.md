@@ -56,3 +56,7 @@
 - Never put a blanket `transform` on `[data-state]` elements in `src/index.css`. Why: it overrides the translate utilities that centre dialogs and pushed every pop-up off-screen.
 - Pages outside the app frame (auth, legal, reset, join, landing) are `absolute inset-0 overflow-y-auto`, not `min-h-screen`. Why: `html`, `body` and `#root` never scroll, so taller content was unreachable on short screens.
 - The on-screen keyboard is tracked only by `useKeyboardVisibility` (started in `main.tsx`), with the rules in `src/lib/keyboard.ts`: it compares against the tallest height seen per orientation, never `window.innerHeight`, and sizes `#root` through `--app-height`. Why: on Android and in the phone apps the window shrinks with the keyboard, so the old check never fired and the bottom menu rode up over the typing field.
+- `@capacitor/keyboard` must stay installed with `resizeOnFullScreen: true`; its window events feed `useKeyboardVisibility`. Why: newer Android draws the keyboard over the app without resizing it, so nothing else can tell where the keyboard is.
+
+## Database rules
+- A policy on table A that reads table B, whose own policy reads A, fails with "infinite recursion"; check ownership through a `SECURITY DEFINER` helper (`created_conversation`, `created_meeting`). Why: this silently left new chats and meeting invites without members.

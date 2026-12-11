@@ -1500,6 +1500,11 @@ export type Database = {
           status: string
         }[]
       }
+      created_conversation: {
+        Args: { _conversation_id: string }
+        Returns: boolean
+      }
+      created_meeting: { Args: { _meeting_id: string }; Returns: boolean }
       delete_user_data: { Args: { _user: string }; Returns: undefined }
       deliver_scheduled_messages: {
         Args: Record<PropertyKey, never>

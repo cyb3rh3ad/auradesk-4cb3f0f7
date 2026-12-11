@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyboardInset, keyboardLayout, nextBaseline } from '@/lib/keyboard';
+import { keyboardInset, keyboardLayout, nextBaseline, visibleHeightAboveKeyboard } from '@/lib/keyboard';
 
 describe('on-screen keyboard', () => {
   const phone = { width: 390, height: 844 };
@@ -30,5 +30,16 @@ describe('on-screen keyboard', () => {
     expect(nextBaseline(phone, { width: 390, height: 500 })).toEqual(phone);
     expect(nextBaseline({ width: 390, height: 780 }, phone)).toEqual(phone);
     expect(nextBaseline(phone, { width: 844, height: 390 })).toEqual({ width: 844, height: 390 });
+  });
+
+  it('uses the height the phone app reports when the window did not shrink for the keyboard', () => {
+    const visible = visibleHeightAboveKeyboard(phone, 844, 320);
+    expect(visible).toBe(524);
+    expect(keyboardLayout(phone, visible, true).open).toBe(true);
+  });
+
+  it('does not take the keyboard off twice when the window already shrank', () => {
+    expect(visibleHeightAboveKeyboard(phone, 524, 320)).toBe(524);
+    expect(visibleHeightAboveKeyboard(phone, 844, 0)).toBe(844);
   });
 });

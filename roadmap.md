@@ -27,6 +27,7 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 ## Keyboard
 - [x] Bottom menu hides and the screen ends at the keyboard on phones and tablets; top bar steps aside when little height is left.
 - [ ] Confirm on a real iPhone/iPad and Android device — simulated here by shrinking the screen while typing.
+- [ ] Android/iPhone apps need a new build to get the keyboard plugin (`@capacitor/keyboard`); waits on the user rebuilding and installing.
 
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.

@@ -32,3 +32,15 @@ export function keyboardLayout(baseline: ViewportSample | null, visibleHeight: n
   const open = keyboardInset(baseline, visibleHeight, editableFocused) > 0;
   return { open, compact: open && visibleHeight < COMPACT_VISIBLE_HEIGHT };
 }
+
+/**
+ * The height really left above the keyboard. The phone apps report the keyboard's height themselves;
+ * when the window did not shrink for it (newer Android draws the keyboard over the app), take the
+ * reported height off the full height instead of trusting the unchanged measurement.
+ */
+export function visibleHeightAboveKeyboard(baseline: ViewportSample | null, measuredHeight: number, reportedKeyboardHeight: number): number {
+  if (!baseline || reportedKeyboardHeight <= 0) return measuredHeight;
+  const alreadyLost = baseline.height - measuredHeight;
+  if (alreadyLost >= reportedKeyboardHeight * 0.5) return measuredHeight;
+  return Math.max(0, baseline.height - reportedKeyboardHeight);
+}

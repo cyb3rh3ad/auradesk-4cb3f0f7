@@ -11,6 +11,7 @@ import { PresenceIndicator } from '@/components/PresenceIndicator';
 import { usePresenceContext } from '@/contexts/PresenceContext';
 import { ChatSearchBar } from './ChatSearchBar';
 import { format, isToday, isYesterday } from 'date-fns';
+import { toast } from '@/hooks/use-toast';
 
 interface Friend {
   id: string;
@@ -173,14 +174,17 @@ export const FriendsList = ({ onSelectConversation, selectedConversationId, conv
       return;
     }
 
-    await supabase.from('conversation_members').insert({ 
-      conversation_id: conversation.id, 
-      user_id: authData.user.id 
-    });
-    await supabase.from('conversation_members').insert({ 
-      conversation_id: conversation.id, 
-      user_id: friend.id 
-    });
+    const { error: membersError } = await supabase.from('conversation_members').insert([
+      { conversation_id: conversation.id, user_id: authData.user.id },
+      { conversation_id: conversation.id, user_id: friend.id },
+    ]);
+
+    if (membersError) {
+      // A chat nobody belongs to cannot take messages; say so instead of opening it.
+      console.error('Error adding conversation members:', membersError);
+      toast({ title: 'Could not open chat', description: 'Please try again.', variant: 'destructive' });
+      return;
+    }
 
     onSelectConversation(conversation.id);
   };

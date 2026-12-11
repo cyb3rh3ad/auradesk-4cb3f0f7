@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { keyboardLayout, nextBaseline, type ViewportSample } from '@/lib/keyboard';
+import { keyboardLayout, nextBaseline, visibleHeightAboveKeyboard, type ViewportSample } from '@/lib/keyboard';
 
 /**
  * One shared watcher for the on-screen keyboard on touch devices.
@@ -11,6 +11,7 @@ type State = { open: boolean; compact: boolean };
 let state: State = { open: false, compact: false };
 let baseline: ViewportSample | null = null;
 let started = false;
+let reportedKeyboard = 0; // height reported by the phone app's keyboard plugin, 0 when closed
 const listeners = new Set<() => void>();
 
 const isEditable = (el: Element | null) =>
@@ -21,12 +22,13 @@ function measure() {
   if (vp && vp.scale > 1.01) return; // pinch-zoom shrinks the visible area too
   const sample = { width: vp?.width ?? window.innerWidth, height: vp?.height ?? window.innerHeight };
   baseline = nextBaseline(baseline, sample);
-  const next = keyboardLayout(baseline, sample.height, isEditable(document.activeElement));
+  const visible = visibleHeightAboveKeyboard(baseline, sample.height, reportedKeyboard);
+  const next = keyboardLayout(baseline, visible, isEditable(document.activeElement));
 
   const root = document.documentElement;
   if (next.open) {
     root.dataset.keyboard = 'open';
-    root.style.setProperty('--app-height', `${Math.round(sample.height)}px`);
+    root.style.setProperty('--app-height', `${Math.round(visible)}px`);
     // iOS slides the page up under the keyboard instead of resizing it; keep the frame in place.
     if (window.scrollY !== 0 || (vp && vp.offsetTop !== 0)) window.scrollTo(0, 0);
   } else {
@@ -57,6 +59,16 @@ function start() {
   document.addEventListener('focusout', () => setTimeout(measure, 100));
   window.addEventListener('resize', measure);
   window.addEventListener('orientationchange', soon);
+  // Sent by the keyboard plugin in the Android and iPhone apps.
+  const shown = (event: Event) => {
+    reportedKeyboard = Number((event as Event & { keyboardHeight?: number }).keyboardHeight) || 0;
+    soon();
+  };
+  const hidden = () => { reportedKeyboard = 0; soon(); };
+  window.addEventListener('keyboardWillShow', shown);
+  window.addEventListener('keyboardDidShow', shown);
+  window.addEventListener('keyboardWillHide', hidden);
+  window.addEventListener('keyboardDidHide', hidden);
   window.visualViewport?.addEventListener('resize', measure);
   window.visualViewport?.addEventListener('scroll', measure);
 }
