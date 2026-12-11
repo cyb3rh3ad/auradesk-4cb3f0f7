@@ -16,7 +16,7 @@
 - The call room must stay mounted while a call is active (hide it, don't unmount), and only a hang-up ends a call; a dropped connection rejoins. Why: unmounting disconnects and used to end the call for both people.
 - `livekit-token` only issues tokens for room names `call-|team-call-|voice-|meeting-<uuid>` after checking membership as the caller. Why: otherwise anyone signed in could join any call.
 - Call rooms get tokens via `takeCallToken` (prefetched on ring or hover); tiles: size `callGrid`, people `useCallPeople`. Why: fast joins.
-- Tests run with `bunx vitest run`; vitest is pinned to v3 because v4+ needs a newer Vite.
+- Tests: `bunx vitest run`; vitest stays on v3 (v4+ needs a newer Vite).
 
 ## Plans, limits and payments
 - Plans, promo codes and the AI and storage counters are written only by edge functions with the service role; browsers have read access at most. Why: people could give themselves paid plans.
@@ -31,7 +31,8 @@
 - `chat-files` is a private bucket; messages keep the stored object address and the UI opens it through `useChatFileUrl`. Why: files in private chats were public by link.
 - Chat and channel history load in pages of `MESSAGE_PAGE_SIZE`, newest first, with "Load older messages". Why: fixed caps hid messages.
 - A finished chat call is one `messages` row written by the caller via `src/lib/callLog.ts`; team calls leave none. Why: one entry per call.
-- Scheduled messages are delivered by a `pg_cron` job that a trigger arms on insert and that unschedules itself when nothing is waiting. Why: no polling cost while idle.
+- Scheduled messages: a `pg_cron` job armed by an insert trigger, unscheduling itself when idle. Why: no idle polling.
+- Files page names go through `storedFileName`/`displayFileName` in `src/lib/fileNames.ts`. Why: storage rejects č, # and emoji.
 
 ## Friend requests
 - Pending requests are read with `my_friend_requests` and accepted with `accept_friend_request`; declining or cancelling deletes the row. Browsers cannot update `friendships` or insert anything but `pending`. Why: senders could accept their own request; strangers' profiles are unreadable.

@@ -38,6 +38,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [ ] Confirm on a real iPhone/iPad and Android device — simulated here by shrinking the screen while typing.
 - [ ] Android/iPhone apps need a new build to get the keyboard plugin (`@capacitor/keyboard`); waits on the user rebuilding and installing.
 
+## Files page
+- [x] Uploads accept any file name (č/š/ž, #, emoji), show progress, can be cancelled; real names shown and kept on download; open, delete and the storage counter checked.
+- [ ] Downloading a file over 100 MB and uploading one of several GB — not tried here (largest test file was 60 MB).
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.
