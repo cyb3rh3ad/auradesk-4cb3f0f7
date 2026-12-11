@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMeetings } from '@/hooks/useMeetings';
 import { useTeams } from '@/hooks/useTeams';
 import { useConversations } from '@/hooks/useConversations';
+import { useHomeContacts } from '@/hooks/useHomeContacts';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import { usePresenceContext } from '@/contexts/PresenceContext';
 import { PresenceIndicator } from '@/components/PresenceIndicator';
@@ -16,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { QuickActions } from '@/components/dashboard/QuickActions';
-import { conversationDetails, homeAgenda } from '@/lib/dashboard';
+import { conversationDetails, homeAgenda, homeConversations } from '@/lib/dashboard';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -25,8 +26,11 @@ const Dashboard = () => {
   const { user } = useAuth();
   const { meetings, loading: meetingsLoading, refetch: refetchMeetings } = useMeetings();
   const { teams, loading: teamsLoading, refetch: refetchTeams } = useTeams();
-  const { conversations, loading: chatsLoading, refetch: refetchChats } = useConversations();
-  const { totalUnread, getUnreadCount, refetch: refetchUnread } = useUnreadMessages();
+  const { conversations: allConversations, loading: conversationsLoading, refetch: refetchChats } = useConversations();
+  const { friendIds, blockedIds, loading: contactsLoading } = useHomeContacts();
+  const conversations = homeConversations(allConversations, user?.id, friendIds, blockedIds);
+  const chatsLoading = conversationsLoading || contactsLoading;
+  const { getUnreadCount, refetch: refetchUnread } = useUnreadMessages();
   const { getStatus } = usePresenceContext();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('recent');
@@ -79,7 +83,7 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-3 divide-x divide-border border-y border-border py-4">
         {[
-          { label: 'Unread messages', value: totalUnread, icon: MessageSquare, path: '/chat' },
+          { label: 'Unread messages', value: conversations.reduce((sum, chat) => sum + getUnreadCount(chat.id), 0), icon: MessageSquare, path: '/chat' },
           { label: 'Meetings today', value: todayCount, icon: Calendar, path: '/meetings' },
           { label: 'Your teams', value: teams.length, icon: Users, path: '/teams' },
         ].map(item => (

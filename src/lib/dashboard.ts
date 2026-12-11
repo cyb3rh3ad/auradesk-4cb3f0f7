@@ -11,6 +11,15 @@ export function conversationDetails(conversation: Conversation, userId?: string)
   };
 }
 
+/** Home shows group chats, and private chats only with current friends who are not blocked. */
+export function homeConversations(conversations: Conversation[], userId: string | undefined, friendIds: string[], blockedIds: string[]) {
+  return conversations.filter(conversation => {
+    if (conversation.is_group) return true;
+    const other = conversation.members?.find(member => member.user_id !== userId)?.user_id;
+    return !!other && friendIds.includes(other) && !blockedIds.includes(other);
+  });
+}
+
 export function homeAgenda(meetings: Meeting[], now: number) {
   return meetings.filter(meeting => {
     const start = Date.parse(meeting.scheduled_at);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationDetails, homeAgenda } from '@/lib/dashboard';
+import { conversationDetails, homeAgenda, homeConversations } from '@/lib/dashboard';
 import type { Conversation } from '@/hooks/useConversations';
 import type { Meeting } from '@/hooks/useMeetings';
 
@@ -39,5 +39,16 @@ describe('home conversations', () => {
   });
   it('shows group names without a misleading individual presence', () => {
     expect(conversationDetails({ ...chat, is_group: true, name: 'Our crew' }, 'self')).toEqual({ name: 'Our crew', userId: undefined, avatar: undefined, preview: 'See you soon' });
+  });
+  it('hides a private chat once the person is removed as a friend', () => {
+    expect(homeConversations([chat], 'self', ['other'], [])).toEqual([chat]);
+    expect(homeConversations([chat], 'self', [], [])).toEqual([]);
+  });
+  it('hides a private chat with a blocked person even while still friends', () => {
+    expect(homeConversations([chat], 'self', ['other'], ['other'])).toEqual([]);
+  });
+  it('keeps group chats whoever is in them', () => {
+    const group = { ...chat, is_group: true, name: 'Our crew' };
+    expect(homeConversations([group], 'self', [], ['other'])).toEqual([group]);
   });
 });

@@ -7,6 +7,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 ## Home page
 - [x] Replace passive statistics and duplicate activity with searchable conversations, unread filtering, meeting joins, team shortcuts and refresh.
 - [x] Verify Home search, unread filtering, refresh, conversation opening and team opening with signed-in activity on desktop and phone sizes; agenda selection tests pass (no upcoming meetings in this account to join).
+- [x] Home conversations follow friends and blocks live.
+
+## Landing page
+- [x] Premium redesign with the same message, sections, prices and download options.
 
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.

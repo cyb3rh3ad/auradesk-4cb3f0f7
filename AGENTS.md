@@ -39,3 +39,7 @@
 
 ## Home
 - Home reuses the existing chat, unread, team and meeting hooks; agenda selection is in `src/lib/dashboard.ts`, and team shortcuts use `/teams?team=<id>` resolved against the user's loaded teams. Why: actionable activity without duplicate feeds or a separate access path.
+
+## Landing page
+- The landing page's look comes from the `lp-*` classes in `src/index.css` and the `font-landing` family, used only there; in-page nav scrolls with `scrollIntoView`, never `#anchor` links. Why: the app uses hash routing, and the marketing typeface must not leak into the app.
+- Home lists private chats only through `homeConversations` (current friends, not blocked either way) fed by `useHomeContacts`. Why: removed or blocked people must disappear from Home live.

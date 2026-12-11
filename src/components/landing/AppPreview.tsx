@@ -70,12 +70,8 @@ export const AppPreview = () => {
 
   return (
     <div className="relative">
-      <div className="text-center mb-6">
-        <h3 className="text-xl font-semibold text-muted-foreground">See it in action</h3>
-      </div>
-      
       <motion.div
-        className="mx-auto max-w-4xl rounded-2xl border border-border/50 bg-card/80 backdrop-blur-sm shadow-2xl overflow-hidden"
+        className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-foreground/10 bg-card/90 text-left backdrop-blur-sm"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
@@ -84,9 +80,9 @@ export const AppPreview = () => {
         <div className="flex items-center justify-between px-4 py-3 bg-muted/50 border-b border-border/50">
           <div className="flex items-center gap-2">
             <div className="flex gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-red-500" />
-              <div className="w-3 h-3 rounded-full bg-yellow-500" />
-              <div className="w-3 h-3 rounded-full bg-green-500" />
+              <div className="w-3 h-3 rounded-full bg-foreground/15" />
+              <div className="w-3 h-3 rounded-full bg-foreground/15" />
+              <div className="w-3 h-3 rounded-full bg-foreground/15" />
             </div>
             <span className="ml-4 text-sm font-medium text-muted-foreground">AuraDesk</span>
           </div>
@@ -100,9 +96,9 @@ export const AppPreview = () => {
           </div>
         </div>
 
-        <div className="flex h-[400px]">
+        <div className="flex h-[380px] md:h-[440px]">
           {/* Sidebar */}
-          <div className="w-64 border-r border-border/50 bg-muted/20 flex flex-col">
+          <div className="hidden w-64 border-r border-border/50 bg-muted/20 md:flex flex-col">
             <div className="p-3 border-b border-border/50">
               <Input placeholder="Search..." className="h-8 text-sm" />
             </div>
