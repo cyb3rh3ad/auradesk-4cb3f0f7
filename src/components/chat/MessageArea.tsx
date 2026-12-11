@@ -42,6 +42,8 @@ interface MessageAreaProps {
   isGroup?: boolean;
   conversationId: string | null;
   otherUserId?: string | null;
+  /** Profile pictures of the people in this chat, by account id. */
+  memberAvatars?: Record<string, string>;
   hasOlder?: boolean;
   loadingOlder?: boolean;
   onLoadOlder?: () => void;
@@ -85,7 +87,7 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 };
 
-export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMessage, conversationName, isGroup, conversationId, otherUserId, hasOlder, loadingOlder, onLoadOlder }: MessageAreaProps) => {
+export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMessage, conversationName, isGroup, conversationId, otherUserId, memberAvatars, hasOlder, loadingOlder, onLoadOlder }: MessageAreaProps) => {
   const { user } = useAuth();
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
@@ -440,6 +442,9 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       <div className="h-16 px-4 lg:px-6 hidden md:flex items-center justify-between border-b border-border/40 bg-card/50 backdrop-blur-sm shrink-0 gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Avatar className="w-10 h-10 shrink-0">
+            {!isGroup && otherUserId && memberAvatars?.[otherUserId] && (
+              <AvatarImage src={memberAvatars[otherUserId]} alt="" className="object-cover" />
+            )}
             <AvatarFallback className={cn(
               "text-sm font-medium",
               isGroup 
@@ -687,7 +692,7 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
                 );
               })
             )}
-            <TypingBubble names={typingUsers.map(u => u.username)} showNames={isGroup} />
+            <TypingBubble names={typingUsers.map(u => u.username)} avatarUrl={memberAvatars?.[typingUsers[0]?.userId]} showNames={isGroup} />
           </div>
         </ScrollArea>
 

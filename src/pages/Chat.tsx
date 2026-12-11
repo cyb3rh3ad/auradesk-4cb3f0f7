@@ -52,6 +52,13 @@ const Chat = () => {
     return otherMember?.user_id || null;
   };
 
+  // Profile pictures of the people in the open chat, by account id.
+  const memberAvatars: Record<string, string> = {};
+  for (const m of selectedConversation?.members ?? []) {
+    if (m.profiles?.avatar_url) memberAvatars[m.user_id] = m.profiles.avatar_url;
+  }
+  const otherAvatar = memberAvatars[getOtherUserId() ?? ''];
+
   const getConversationName = () => {
     if (!selectedConversation) return 'Select a conversation';
     if (selectedConversation.is_group) {
@@ -95,8 +102,10 @@ const Chat = () => {
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0 shadow-lg shadow-primary/20">
-                    {selectedConversation?.is_group ? (
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0 shadow-lg shadow-primary/20 overflow-hidden">
+                    {otherAvatar ? (
+                      <img src={otherAvatar} alt="" className="w-full h-full object-cover" />
+                    ) : selectedConversation?.is_group ? (
                       <Users className="w-4 h-4 text-primary-foreground" />
                     ) : (
                       <span className="text-sm font-bold text-primary-foreground">
@@ -180,6 +189,7 @@ const Chat = () => {
                   isGroup={selectedConversation?.is_group || false}
                   conversationId={selectedConversationId}
                   otherUserId={getOtherUserId()}
+                  memberAvatars={memberAvatars}
                   hasOlder={hasOlder}
                   loadingOlder={loadingOlder}
                   onLoadOlder={loadOlder}
@@ -261,6 +271,7 @@ const Chat = () => {
             isGroup={selectedConversation?.is_group || false}
             conversationId={selectedConversationId}
             otherUserId={getOtherUserId()}
+                  memberAvatars={memberAvatars}
                   hasOlder={hasOlder}
                   loadingOlder={loadingOlder}
                   onLoadOlder={loadOlder}
