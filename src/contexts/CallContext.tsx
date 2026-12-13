@@ -1,3 +1,4 @@
+import { helpAnswerNote, thisDevice } from '@/lib/screenShare';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -491,7 +492,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
         callerName={incomingCall ? (incomingCall.roomName && !helpRequestId(incomingCall.conversationId) ? `${incomingCall.callerName} · ${incomingCall.conversationName}` : incomingCall.callerName) : ''}
         callerAvatar={incomingCall?.callerAvatar}
         isVideo={incomingCall?.isVideo || false}
-        note={helpRequestId(incomingCall?.conversationId) ? 'Ready to help — answer to talk and share your screen' : undefined}
+        note={helpRequestId(incomingCall?.conversationId) ? helpAnswerNote(thisDevice()) : undefined}
         onAccept={handleAcceptCall}
         onDecline={handleDeclineCall}
       />

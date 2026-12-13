@@ -19,8 +19,10 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCallPeople } from '@/hooks/useCallPeople';
 import { callPerson, callInitials } from '@/lib/callPeople';
-import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff, MonitorUp, MonitorOff, Maximize2 } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff, MonitorUp, MonitorOff, Maximize2, SwitchCamera, Camera } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { canShareScreen as deviceCanShareScreen, isHandheld, thisDevice } from '@/lib/screenShare';
+import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { motion, AnimatePresence } from 'framer-motion';
 
 type PiPMode = 'mini' | 'small' | 'medium' | 'full';
@@ -309,6 +311,7 @@ function CallUI({
   const [shareProblem, setShareProblem] = useState<string | null>(null);
   const screenViewRef = useRef<HTMLDivElement>(null);
   const askedForScreenRef = useRef(false);
+  const askedForCameraRef = useRef(false);
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(!initialVideo);
@@ -370,14 +373,33 @@ function CallUI({
 
   const handleToggleCamera = async () => {
     try {
-      await localParticipant.setCameraEnabled(isCameraOff);
+      await localParticipant.setCameraEnabled(isCameraOff, isCameraOff ? { facingMode: facing } : undefined);
     } catch (err) {
       console.error('[Call] Failed to toggle camera:', err);
     }
   };
 
-  // Phones and tablets cannot share their screen from a browser.
-  const canShareScreen = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
+  // Phones and tablets cannot share their screen from a browser; they show their camera instead.
+  const [canShareScreen, setCanShareScreen] = useState(() => deviceCanShareScreen(thisDevice()));
+  const handheld = isHandheld(thisDevice());
+  const [facing, setFacing] = useState<'user' | 'environment'>('user');
+
+  /** Turns the camera on facing the given way, or turns an already running camera around. */
+  const showCamera = useCallback(
+    async (side: 'user' | 'environment') => {
+      setShareProblem(null);
+      try {
+        const running = localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack;
+        if (running && localParticipant.isCameraEnabled) await running.restartTrack({ facingMode: side });
+        else await localParticipant.setCameraEnabled(true, { facingMode: side, resolution: VideoPresets.h720.resolution });
+        setFacing(side);
+      } catch (err) {
+        console.error('[Call] Camera could not be shown:', err);
+        setShareProblem("Your camera couldn't be turned on. Allow the camera for this app and try again.");
+      }
+    },
+    [localParticipant],
+  );
   const isSharingScreen = !!localParticipant?.isScreenShareEnabled;
 
   const setScreenSharing = useCallback(
@@ -393,28 +415,45 @@ function CallUI({
         // Closing the browser's screen picker is not a fault; the button stays for another try.
         if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') {
           console.error('[Call] Screen sharing failed:', err);
-          setShareProblem("Your screen couldn't be shared. Try again.");
+          // A browser that offers screen sharing but cannot do it gets the camera way of showing things.
+          if (err?.name === 'NotSupportedError' || err?.name === 'TypeError') setCanShareScreen(false);
+          else setShareProblem("Your screen couldn't be shared. Try again.");
         }
       }
     },
     [localParticipant],
   );
 
-  // In a help session, the person who asked is offered the screen picker the moment they connect.
+  // In a help session, the person who asked shows the problem the moment they connect:
+  // the screen picker on a computer, the back camera on a phone or tablet.
   useEffect(() => {
-    if (screenRole !== 'share' || !canShareScreen || askedForScreenRef.current) return;
-    if (connection !== ConnectionState.Connected) return;
-    askedForScreenRef.current = true;
-    setScreenSharing(true);
-  }, [screenRole, canShareScreen, connection, setScreenSharing]);
+    if (screenRole !== 'share' || connection !== ConnectionState.Connected) return;
+    if (canShareScreen) {
+      if (askedForScreenRef.current) return;
+      askedForScreenRef.current = true;
+      setScreenSharing(true);
+    } else {
+      if (askedForCameraRef.current) return;
+      askedForCameraRef.current = true;
+      showCamera('environment');
+    }
+  }, [screenRole, canShareScreen, connection, setScreenSharing, showCamera]);
 
   // Someone else's screen fills the window; your own is not shown back to you.
   const sharedScreen = screenTracks.find(
     (t) => isTrackReference(t) && !t.participant.isLocal && !t.publication.isMuted && t.publication.isSubscribed,
   );
-  const sharerName = sharedScreen
-    ? callPerson(people[sharedScreen.participant.identity], sharedScreen.participant.name).name
-    : '';
+  // A helper whose person has no screen to share sees that person's camera just as large.
+  const shownCamera =
+    !sharedScreen && screenRole === 'view'
+      ? cameraTracks.find(
+          (t) => isTrackReference(t) && !t.participant.isLocal && !t.publication.isMuted && t.publication.isSubscribed,
+        )
+      : undefined;
+  const shown = sharedScreen ?? shownCamera;
+  const shownKind = sharedScreen ? 'screen' : 'camera';
+  const sharerName = shown ? callPerson(people[shown.participant.identity], shown.participant.name).name : '';
+  const canGoFullscreen = typeof document !== 'undefined' && !!document.fullscreenEnabled;
 
   const handleEndCall = () => {
     try {
@@ -482,9 +521,26 @@ function CallUI({
       {screenRole === 'share' && !isCompact && (
         <div className="relative z-20 mx-3 mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-card/80 px-3 py-2 text-center" data-testid="share-prompt">
           {!canShareScreen ? (
-            <span className="text-xs text-muted-foreground">
-              This device can't share its screen. You can talk, or turn on your camera to show the problem.
-            </span>
+            isCameraOff ? (
+              <>
+                <span className="text-xs text-muted-foreground">Show the problem with your camera so your helper can see it.</span>
+                <Button size="sm" className="h-10 gap-1.5" onClick={() => showCamera('environment')}>
+                  <Camera className="h-4 w-4" /> Show with camera
+                </Button>
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-medium text-foreground">Your helper can see your camera. Point it at the problem.</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-10 gap-1.5"
+                  onClick={() => showCamera(facing === 'user' ? 'environment' : 'user')}
+                >
+                  <SwitchCamera className="h-4 w-4" /> Switch camera
+                </Button>
+              </>
+            )
           ) : isSharingScreen ? (
             <>
               <span className="text-xs font-medium text-foreground">Your helper can see your screen.</span>
@@ -508,27 +564,39 @@ function CallUI({
       )}
 
       <div className="flex-1 min-h-0 relative z-10">
-        {sharedScreen && isTrackReference(sharedScreen) && (
-          <div ref={screenViewRef} data-testid="shared-screen" className="absolute inset-2 overflow-hidden rounded-xl bg-black">
-            <VideoTrack trackRef={sharedScreen} className="h-full w-full object-contain" />
-            <div className="absolute left-2 bottom-2 max-w-[calc(100%-4rem)] truncate rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">
-              {sharerName}'s screen
+        {shown && isTrackReference(shown) && (
+          <div
+            ref={screenViewRef}
+            data-testid="shared-screen"
+            data-shown={shownKind}
+            className="absolute inset-2 overflow-hidden rounded-xl bg-black touch-none"
+          >
+            {/* Pinch, scroll or double-tap to zoom in on small text; drag to move around. */}
+            <TransformWrapper minScale={1} maxScale={6} doubleClick={{ mode: 'toggle', step: 1.5 }} wheel={{ step: 0.15 }}>
+              <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }} contentStyle={{ width: '100%', height: '100%' }}>
+                <VideoTrack trackRef={shown} className="h-full w-full object-contain" />
+              </TransformComponent>
+            </TransformWrapper>
+            <div className="pointer-events-none absolute left-2 bottom-2 max-w-[calc(100%-4rem)] truncate rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">
+              {sharerName}'s {shownKind}
             </div>
-            <Button
-              size="icon"
-              variant="secondary"
-              aria-label="Show screen full size"
-              className="absolute right-2 bottom-2 h-9 w-9 rounded-full bg-black/60 text-white hover:bg-black/80"
-              onClick={() => {
-                if (document.fullscreenElement) document.exitFullscreen?.();
-                else screenViewRef.current?.requestFullscreen?.().catch(() => {});
-              }}
-            >
-              <Maximize2 className="h-4 w-4" />
-            </Button>
+            {canGoFullscreen && (
+              <Button
+                size="icon"
+                variant="secondary"
+                aria-label="Show full size"
+                className="absolute right-2 bottom-2 h-10 w-10 rounded-full bg-black/60 text-white hover:bg-black/80"
+                onClick={() => {
+                  if (document.fullscreenElement) document.exitFullscreen?.();
+                  else screenViewRef.current?.requestFullscreen?.().catch(() => {});
+                }}
+              >
+                <Maximize2 className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         )}
-        <div ref={stageRef} className={cn("absolute inset-3 flex items-center justify-center", sharedScreen && "invisible")}>
+        <div ref={stageRef} className={cn("absolute inset-3 flex items-center justify-center", shown && "invisible")}>
           <div
             className="flex flex-wrap justify-center content-center"
             style={{ gap: CALL_TILE_GAP, width: grid.cols * grid.size + CALL_TILE_GAP * (grid.cols - 1) }}
@@ -565,7 +633,7 @@ function CallUI({
                       <VideoTrack
                         trackRef={video}
                         className="absolute inset-0 w-full h-full object-cover"
-                        style={participant.isLocal ? { transform: 'scaleX(-1)' } : undefined}
+                        style={participant.isLocal && facing === 'user' ? { transform: 'scaleX(-1)' } : undefined}
                       />
                     ) : (
                       <div className="relative">
@@ -605,10 +673,10 @@ function CallUI({
         </div>
       </div>
 
-      {screenRole === 'view' && remoteParticipants.length > 0 && !sharedScreen && (
+      {screenRole === 'view' && remoteParticipants.length > 0 && !shown && (
         <div className="relative z-10 shrink-0 flex items-center justify-center gap-2 pt-1 text-xs text-muted-foreground">
           <Loader2 className="w-3 h-3 animate-spin" />
-          Connected. Waiting for them to share their screen...
+          Connected. Waiting for them to show their screen or camera...
         </div>
       )}
 
@@ -647,6 +715,18 @@ function CallUI({
         >
           {isCameraOff ? <VideoOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} /> : <Video className={isCompact ? "w-4 h-4" : "w-5 h-5"} />}
         </Button>
+
+        {handheld && !isCameraOff && (
+          <Button
+            onClick={() => showCamera(facing === 'user' ? 'environment' : 'user')}
+            variant="outline"
+            size="icon"
+            aria-label="Switch camera"
+            className={cn("rounded-full bg-card/80 text-foreground border-border/30 hover:bg-card", isCompact ? "h-10 w-10" : "h-14 w-14")}
+          >
+            <SwitchCamera className={isCompact ? "w-4 h-4" : "w-5 h-5"} />
+          </Button>
+        )}
 
         {canShareScreen && (
           <Button

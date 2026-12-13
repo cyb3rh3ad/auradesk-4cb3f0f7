@@ -220,6 +220,7 @@ export const Header = () => {
             variant="ghost"
             size="icon"
             onClick={() => setHelpDialogOpen(true)}
+            aria-label="Request Help"
             className="w-9 h-9 rounded-xl hover:bg-accent/10 transition-all duration-200 touch-feedback"
           >
             <AnimatedHeadphonesIcon className="h-5 w-5" />

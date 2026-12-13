@@ -45,6 +45,9 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 ## Help requests
 - [x] "Connect & Help" starts a voice session with the person who asked and shows their screen once they share it; any call can now share a screen. Checked between two accounts in the preview.
 - [x] A help request can go to everyone you know, one team, or chosen people; only those asked see it. Checked between two accounts.
+- [x] Help sessions work from phones and tablets: they show the problem with the back camera (a phone browser cannot share its screen), and a helper on any device sees the screen or camera large, with pinch-zoom. Checked phone-to-tablet and computer-to-phone with imitated devices.
+- [ ] Help session on a real phone and tablet — only imitated devices were used here.
+- [ ] Sharing a phone's actual screen — needs the installed Android/iPhone app with a native screen-recording add-on; not asked for yet.
 - [ ] People with the app closed get no alert for a help request (it shows only while the app is open) — not asked for yet.
 - [ ] Controlling the other person's mouse and keyboard (AnyDesk-style) — a browser app cannot do this; it would need a separate desktop program.
 - [ ] Screen sharing inside the Windows app (it shares the main screen without asking which one) — needs a desktop build to try.
