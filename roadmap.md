@@ -48,6 +48,11 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [ ] A real file over 5 GB, and fetching a parts file on a phone (phones collect the whole file in memory before saving) — not tried here.
 - [ ] A brand-new account sees the Welcome window and the notifications window stacked on top of each other — noticed during checks, not asked for.
 
+## Disappearing chats
+- [x] Each chat has a timer (never, 24 hours, 3 days, 1 week) that anyone in it can change, and any message or file can be saved in chat so it stays. Old unsaved messages go too (the user's choice). Checked with a temporary test user in the browser, phone size included.
+- [ ] Two real people in one chat: the other person seeing the timer change and a save — only one test account was used.
+- [ ] Team channels (inside Teams) have no timer — not asked for.
+
 ## Help requests
 - [x] "Connect & Help" starts a voice session with the person who asked and shows their screen once they share it; any call can now share a screen. Checked between two accounts in the preview.
 - [x] A help request can go to everyone you know, one team, or chosen people; only those asked see it. Checked between two accounts.

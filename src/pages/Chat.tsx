@@ -4,6 +4,8 @@ import { useMessages } from '@/hooks/useMessages';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import { useAuth } from '@/contexts/AuthContext';
 import { MessageArea } from '@/components/chat/MessageArea';
+import { ChatClearanceMenu } from '@/components/chat/ChatClearanceMenu';
+import { useChatClearance } from '@/hooks/useChatClearance';
 import { AddFriendDialog } from '@/components/chat/AddFriendDialog';
 import { FriendRequestsDialog } from '@/components/chat/FriendRequestsDialog';
 import { FriendsList } from '@/components/chat/FriendsList';
@@ -33,7 +35,8 @@ const Chat = () => {
   
   const initialConversation = searchParams.get('conversation');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialConversation);
-  const { messages, sendMessage, editMessage, deleteMessage, loading: messagesLoading, refetch: refetchMessages, hasOlder, loadingOlder, loadOlder } = useMessages(selectedConversationId);
+  const { hours: clearHours, setHours: setClearHours } = useChatClearance(selectedConversationId);
+  const { messages, sendMessage, editMessage, deleteMessage, setMessageSaved, loading: messagesLoading, refetch: refetchMessages, hasOlder, loadingOlder, loadOlder } = useMessages(selectedConversationId);
 
   // Handle URL param changes
   useEffect(() => {
@@ -151,6 +154,7 @@ const Chat = () => {
                       </PopoverContent>
                     </Popover>
                   )}
+                  <ChatClearanceMenu hours={clearHours} onChange={setClearHours} />
                   <Button
                     variant="ghost"
                     size="icon"
@@ -185,6 +189,7 @@ const Chat = () => {
                   onSendMessage={sendMessage}
                   onEditMessage={editMessage}
                   onDeleteMessage={deleteMessage}
+                  onSaveMessage={setMessageSaved}
                   conversationName={getConversationName()}
                   isGroup={selectedConversation?.is_group || false}
                   conversationId={selectedConversationId}
@@ -267,6 +272,7 @@ const Chat = () => {
             onSendMessage={sendMessage}
             onEditMessage={editMessage}
             onDeleteMessage={deleteMessage}
+                  onSaveMessage={setMessageSaved}
             conversationName={getConversationName()}
             isGroup={selectedConversation?.is_group || false}
             conversationId={selectedConversationId}

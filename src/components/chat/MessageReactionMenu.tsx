@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Reply, Copy, Pencil, Trash2 } from 'lucide-react';
+import { Reply, Copy, Pencil, Trash2, Bookmark, BookmarkX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { triggerHaptic } from '@/utils/haptics';
 import { playReactSound } from '@/utils/chatSounds';
@@ -19,6 +19,8 @@ interface MessageReactionMenuProps {
   onCopy: (content: string) => void;
   onEdit?: (messageId: string, currentContent: string) => void;
   onDelete?: (messageId: string) => void;
+  isSaved?: boolean;
+  onToggleSave?: (messageId: string, saved: boolean) => void;
   senderName: string;
   children: React.ReactNode;
 }
@@ -34,6 +36,8 @@ export const MessageReactionMenu = ({
   onCopy,
   onEdit,
   onDelete,
+  isSaved,
+  onToggleSave,
   senderName,
   children,
 }: MessageReactionMenuProps) => {
@@ -207,6 +211,21 @@ export const MessageReactionMenu = ({
                   <Copy className="w-4 h-4 text-muted-foreground" />
                   <span>Copy</span>
                 </button>
+                {onToggleSave && (
+                  <>
+                    <div className="h-px bg-border/30 mx-2" />
+                    <button
+                      onClick={() => {
+                        onToggleSave(messageId, !isSaved);
+                        setIsOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50 active:bg-muted transition-colors touch-manipulation"
+                    >
+                      {isSaved ? <BookmarkX className="w-4 h-4 text-muted-foreground" /> : <Bookmark className="w-4 h-4 text-muted-foreground" />}
+                      <span>{isSaved ? 'Unsave' : 'Save in chat'}</span>
+                    </button>
+                  </>
+                )}
                 {isOwn && onEdit && (
                   <>
                     <div className="h-px bg-border/30 mx-2" />

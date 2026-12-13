@@ -209,6 +209,8 @@ export type Database = {
       }
       conversations: {
         Row: {
+          clear_after_hours: number | null
+          clear_from: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -219,6 +221,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          clear_after_hours?: number | null
+          clear_from?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -228,6 +232,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clear_after_hours?: number | null
+          clear_from?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -612,6 +618,8 @@ export type Database = {
           deleted_at: string | null
           edited_at: string | null
           id: string
+          saved_at: string | null
+          saved_by: string | null
           sender_id: string
         }
         ComputedFields: never
@@ -622,6 +630,8 @@ export type Database = {
           deleted_at?: string | null
           edited_at?: string | null
           id?: string
+          saved_at?: string | null
+          saved_by?: string | null
           sender_id: string
         }
         Update: {
@@ -631,6 +641,8 @@ export type Database = {
           deleted_at?: string | null
           edited_at?: string | null
           id?: string
+          saved_at?: string | null
+          saved_by?: string | null
           sender_id?: string
         }
         Relationships: [
@@ -1500,6 +1512,14 @@ export type Database = {
       can_ask_for_help: { Args: { _recipients: string[] }; Returns: boolean }
       can_read_chat_file: { Args: { _name: string }; Returns: boolean }
       can_see_user: { Args: { _other: string }; Returns: boolean }
+      can_use_conversation: {
+        Args: { _conversation: string }
+        Returns: boolean
+      }
+      chat_message_expired: {
+        Args: { _from: string; _hours: number; _saved: string; _sent: string }
+        Returns: boolean
+      }
       check_team_role: {
         Args: { _required_roles: string[]; _team_id: string; _user_id: string }
         Returns: boolean
@@ -1510,6 +1530,14 @@ export type Database = {
           access_token: string
           refresh_token: string
           status: string
+        }[]
+      }
+      clear_expired_chat_messages: {
+        Args: { _limit?: number }
+        Returns: {
+          content: string
+          conversation_id: string
+          sender_id: string
         }[]
       }
       created_conversation: {
@@ -1628,6 +1656,14 @@ export type Database = {
           id: string
           username: string
         }[]
+      }
+      set_chat_clearance: {
+        Args: { _conversation: string; _hours: number }
+        Returns: undefined
+      }
+      set_message_saved: {
+        Args: { _message: string; _saved: boolean }
+        Returns: undefined
       }
       storage_has_room: { Args: Record<PropertyKey, never>; Returns: boolean }
     }

@@ -13,6 +13,8 @@ export interface Message {
   created_at: string;
   edited_at?: string | null;
   deleted_at?: string | null;
+  /** Set while the message is saved in chat, so the chat's timer leaves it alone. */
+  saved_at?: string | null;
   sender?: any;
 }
 
@@ -155,6 +157,19 @@ export const useMessages = (conversationId: string | null) => {
     }
   };
 
+  // Saving keeps a message when the chat clears itself; anyone in the chat can save or unsave.
+  const setMessageSaved = async (messageId: string, saved: boolean) => {
+    const before = messages.find(m => m.id === messageId)?.saved_at ?? null;
+    const patch = (value: string | null) => setMessages(prev => prev.map(m => m.id === messageId ? { ...m, saved_at: value } : m));
+    patch(saved ? new Date().toISOString() : null);
+    const { error } = await supabase.rpc('set_message_saved', { _message: messageId, _saved: saved });
+    if (error) {
+      patch(before);
+      const { toast } = await import('@/hooks/use-toast').then(m => ({ toast: m.toast }));
+      toast({ title: saved ? 'Could not save' : 'Could not unsave', description: 'Please try again.', variant: 'destructive' });
+    }
+  };
+
   useEffect(() => {
     fetchMessages();
 
@@ -173,7 +188,12 @@ export const useMessages = (conversationId: string | null) => {
         async (payload) => {
           if (payload.eventType === 'UPDATE') {
             const updated = payload.new as Message;
-            setMessages(prev => prev.map(m => m.id === updated.id ? { ...m, content: updated.content, edited_at: updated.edited_at, deleted_at: updated.deleted_at } : m));
+            setMessages(prev => prev.map(m => m.id === updated.id ? { ...m, content: updated.content, edited_at: updated.edited_at, deleted_at: updated.deleted_at, saved_at: updated.saved_at } : m));
+            return;
+          }
+          if (payload.eventType === 'DELETE') {
+            const goneId = (payload.old as { id?: string })?.id;
+            if (goneId) setMessages(prev => prev.filter(m => m.id !== goneId));
             return;
           }
           
@@ -204,5 +224,5 @@ export const useMessages = (conversationId: string | null) => {
     };
   }, [conversationId]);
 
-  return { messages, loading, sendMessage, editMessage, deleteMessage, refetch: fetchMessages, hasOlder, loadingOlder, loadOlder };
+  return { messages, loading, sendMessage, editMessage, deleteMessage, setMessageSaved, refetch: fetchMessages, hasOlder, loadingOlder, loadOlder };
 };

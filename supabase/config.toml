@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.landing-demo-reply]
 verify_jwt = false
+
+[functions.clear-chats]
+verify_jwt = false

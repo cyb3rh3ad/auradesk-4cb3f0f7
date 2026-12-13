@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Send, Users, Phone, Video, MoreVertical, Paperclip, X, FileIcon, Image as ImageIcon, Film, Music, FileText, Loader2, Reply as ReplyIcon, Palette, Pin, Sparkles } from 'lucide-react';
+import { Send, Users, Phone, Video, MoreVertical, Paperclip, X, FileIcon, Image as ImageIcon, Film, Music, FileText, Loader2, Reply as ReplyIcon, Palette, Pin, Sparkles, Timer, Bookmark } from 'lucide-react';
 import { useKeyboardVisibility } from '@/hooks/useKeyboardVisibility';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,9 @@ import { useChatFileUpload } from '@/hooks/useChatFileUpload';
 import { cn } from '@/lib/utils';
 import { format, isToday, isYesterday } from 'date-fns';
 import { ChatOptionsMenu } from './ChatOptionsMenu';
+import { ChatClearanceMenu } from './ChatClearanceMenu';
+import { useChatClearance } from '@/hooks/useChatClearance';
+import { clearNotice, isExpired, nextExpiryIn } from '@/lib/chatClearance';
 import { VoiceRecorder } from './VoiceRecorder';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { CameraCapture } from './CameraCapture';
@@ -41,6 +44,8 @@ interface MessageAreaProps {
   onSendMessage: (content: string) => void | Promise<void>;
   onEditMessage?: (messageId: string, newContent: string) => void;
   onDeleteMessage?: (messageId: string) => void;
+  /** Keeps a message when the chat clears itself, or lets it go again. */
+  onSaveMessage?: (messageId: string, saved: boolean) => void;
   conversationName: string;
   isGroup?: boolean;
   conversationId: string | null;
@@ -95,8 +100,19 @@ const formatFileSize = (bytes: number) => {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 };
 
-export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMessage, conversationName, isGroup, conversationId, otherUserId, memberAvatars, hasOlder, loadingOlder, onLoadOlder }: MessageAreaProps) => {
+export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessage, onDeleteMessage, onSaveMessage, conversationName, isGroup, conversationId, otherUserId, memberAvatars, hasOlder, loadingOlder, onLoadOlder }: MessageAreaProps) => {
   const { user } = useAuth();
+  // Messages whose time is up vanish here at once; the backend erases them shortly after.
+  const { hours: clearHours, setHours: setClearHours } = useChatClearance(conversationId);
+  const [clock, setClock] = useState(() => Date.now());
+  const messages = useMemo(() => allMessages.filter((m) => !isExpired(m, clearHours, clock)), [allMessages, clearHours, clock]);
+  useEffect(() => {
+    const wait = nextExpiryIn(allMessages, clearHours, Date.now());
+    if (wait === null) return;
+    const timer = setTimeout(() => setClock(Date.now()), Math.min(wait + 250, 2_000_000_000));
+    return () => clearTimeout(timer);
+  }, [allMessages, clearHours, clock]);
+  const clearingNotice = clearNotice(clearHours);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const { startCall: initiateCall, prepareCall } = useCall();
@@ -505,6 +521,7 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
               </PopoverContent>
             </Popover>
           )}
+          {conversationId && <ChatClearanceMenu hours={clearHours} onChange={setClearHours} />}
           {conversationId && (
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" onClick={() => setShowPinnedDrawer(true)}>
               <Pin className="w-4 h-4" />
@@ -530,6 +547,13 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
           )}
         </div>
       </div>
+
+      {clearingNotice && (
+        <div data-testid="clear-notice" className="shrink-0 flex items-center gap-2 px-4 py-1.5 text-xs text-muted-foreground bg-muted/40 border-b border-border/40">
+          <Timer className="w-3.5 h-3.5 shrink-0" />
+          <span className="min-w-0">{clearingNotice}</span>
+        </div>
+      )}
 
       {/* Messages with wallpaper */}
       <div className={cn('flex-1 min-h-0 relative', wallpaperClass)}>
@@ -640,6 +664,8 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
                             onCopy={handleCopy}
                             onEdit={onEditMessage ? handleEditStart : undefined}
                             onDelete={onDeleteMessage ? handleDeleteMessage : undefined}
+                            isSaved={!!message.saved_at}
+                            onToggleSave={onSaveMessage}
                             senderName={senderName}
                           >
                             <div
@@ -688,6 +714,11 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
                                   }
                                   {message.edited_at && (
                                     <p className="text-[10px] text-foreground/40 mt-0.5">(edited)</p>
+                                  )}
+                                  {message.saved_at && (
+                                    <p data-testid="saved-mark" className="flex items-center gap-1 text-[10px] opacity-70 mt-0.5">
+                                      <Bookmark className="w-3 h-3 fill-current" /> Saved in chat
+                                    </p>
                                   )}
                                 </>
                               )}
