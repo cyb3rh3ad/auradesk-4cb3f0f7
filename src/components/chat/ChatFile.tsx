@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Loader2, type LucideIcon } from 'lucide-react';
+import { Download, Loader2, Play, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { chatFilePath } from '@/lib/chatFilePath';
 import { chatFileDownloadUrl } from '@/lib/chatFiles';
@@ -7,6 +7,7 @@ import { downloadParts } from '@/lib/fileParts';
 import { speedMeter, transferNote, transferPercent } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { useChatFileUrl } from '@/hooks/useChatFileUrl';
+import { ChatMediaViewer } from './ChatMediaViewer';
 
 /** Saves one chat file to this device; the file itself stays in the chat. */
 export const ChatDownloadButton = ({ url, name }: { url: string; name: string }) => {
@@ -46,24 +47,26 @@ export const ChatDownloadButton = ({ url, name }: { url: string; name: string })
 
 export const ChatImage = ({ url, name }: { url: string; name: string }) => {
   const link = useChatFileUrl(url);
+  const [open, setOpen] = useState(false);
   return (
     <div className="max-w-[240px] md:max-w-[320px]">
-    <a href={link ?? undefined} target="_blank" rel="noopener noreferrer" className="block">
       {link ? (
-        <img
-          src={link}
-          alt={name}
-          className="max-w-[240px] md:max-w-[320px] rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
-          loading="lazy"
-        />
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${name}`} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current">
+          <img
+            src={link}
+            alt={name}
+            className="max-w-[240px] md:max-w-[320px] rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+            loading="lazy"
+          />
+        </button>
       ) : (
         <div className="w-[240px] h-[160px] rounded-lg bg-muted/40 animate-pulse" />
       )}
-    </a>
       <div className="flex items-center gap-1 mt-0.5">
         <p className="text-[11px] opacity-70 truncate min-w-0 flex-1">{name}</p>
         <ChatDownloadButton url={url} name={name} />
       </div>
+      {link && open && <ChatMediaViewer open onClose={() => setOpen(false)} kind="image" link={link} url={url} name={name} />}
     </div>
   );
 };
@@ -91,20 +94,33 @@ export const ChatFileLink = ({ url, name, isOwn, icon: Icon }: { url: string; na
   );
 };
 
-/** A video that plays in the chat straight from the original file, without downloading it first. */
+/** A video preview in the chat; a tap plays it large over the app, straight from the original file. */
 export const ChatVideo = ({ url, name }: { url: string; name: string }) => {
   const link = useChatFileUrl(url);
+  const [open, setOpen] = useState(false);
   return (
     <div>
       {link ? (
-        <video
-          src={link}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={name}
-          className="w-[240px] md:w-[320px] max-h-[360px] rounded-lg bg-black"
-        />
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={`Play ${name}`}
+          className="relative block rounded-lg overflow-hidden bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+        >
+          <video
+            src={`${link}#t=0.1`}
+            muted
+            playsInline
+            preload="metadata"
+            aria-label={name}
+            className="block w-[240px] md:w-[320px] max-h-[360px] pointer-events-none"
+          />
+          <span className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/10 transition-colors">
+            <span className="flex items-center justify-center h-14 w-14 rounded-full bg-black/60 text-white">
+              <Play className="w-6 h-6 fill-current translate-x-0.5" />
+            </span>
+          </span>
+        </button>
       ) : (
         <div className="w-[240px] h-[160px] rounded-lg bg-muted/40 animate-pulse" />
       )}
@@ -112,6 +128,7 @@ export const ChatVideo = ({ url, name }: { url: string; name: string }) => {
         <p className="text-[11px] opacity-70 truncate min-w-0 flex-1">{name}</p>
         <ChatDownloadButton url={url} name={name} />
       </div>
+      {link && open && <ChatMediaViewer open onClose={() => setOpen(false)} kind="video" link={link} url={url} name={name} />}
     </div>
   );
 };

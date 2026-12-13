@@ -48,6 +48,10 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [ ] A real file over 5 GB, and fetching a parts file on a phone (phones collect the whole file in memory before saving) — not tried here.
 - [ ] A brand-new account sees the Welcome window and the notifications window stacked on top of each other — noticed during checks, not asked for.
 
+## Photo and video viewer
+- [x] Tapping a photo or video in a chat opens it large over the app (zoom for photos, playback for videos, download and close buttons) instead of a new browser tab. Checked at computer and phone size with a temporary test user.
+- [ ] The viewer inside the installed phone apps and on a real phone — only the browser was used.
+
 ## Disappearing chats
 - [x] Each chat has a timer (never, 24 hours, 3 days, 1 week) that anyone in it can change, and any message or file can be saved in chat so it stays. Old unsaved messages go too (the user's choice). Checked with a temporary test user in the browser, phone size included.
 - [ ] Two real people in one chat: the other person seeing the timer change and a save — only one test account was used.
