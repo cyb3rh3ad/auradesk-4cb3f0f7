@@ -436,6 +436,7 @@ export type Database = {
           description: string
           helper_id: string | null
           id: string
+          recipient_ids: string[]
           requester_id: string
           resolved_at: string | null
           status: string
@@ -450,6 +451,7 @@ export type Database = {
           description: string
           helper_id?: string | null
           id?: string
+          recipient_ids?: string[]
           requester_id: string
           resolved_at?: string | null
           status?: string
@@ -463,6 +465,7 @@ export type Database = {
           description?: string
           helper_id?: string | null
           id?: string
+          recipient_ids?: string[]
           requester_id?: string
           resolved_at?: string | null
           status?: string
@@ -1494,6 +1497,7 @@ export type Database = {
         }[]
       }
       accept_team_invite: { Args: { _code: string }; Returns: string }
+      can_ask_for_help: { Args: { _recipients: string[] }; Returns: boolean }
       can_read_chat_file: { Args: { _name: string }; Returns: boolean }
       can_see_user: { Args: { _other: string }; Returns: boolean }
       check_team_role: {
