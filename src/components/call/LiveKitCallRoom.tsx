@@ -48,6 +48,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { takeCallToken } from '@/lib/callConnection';
+import { callRingtone } from '@/utils/callRingtone';
 import { callGrid, CALL_TILE_GAP } from '@/lib/callGrid';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -143,11 +144,18 @@ export function LiveKitCallRoom({
   const rejoinsRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const everConnectedRef = useRef(false);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      // The room only goes away when the call is over, whoever ended it: mark that with a short tone.
+      if (everConnectedRef.current) {
+        everConnectedRef.current = false;
+        callRingtone.playCallEnded();
+      }
     };
   }, []);
 
@@ -215,6 +223,7 @@ export function LiveKitCallRoom({
 
   const handleConnected = useCallback(() => {
     connectedRef.current = true;
+    everConnectedRef.current = true;
     setIsRejoining(false);
   }, []);
 

@@ -166,6 +166,39 @@ class CallRingtoneService {
   }
 
   /**
+   * Short falling two-note tone when a call ends. Scheduled on its own so stopping a ringtone never cuts it off.
+   */
+  playCallEnded(volume = 0.25): void {
+    try {
+      const ctx = this.getAudioContext();
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const start = ctx.currentTime + 0.02;
+      [
+        { frequency: 587.33, at: 0, length: 0.16 },
+        { frequency: 392, at: 0.15, length: 0.28 },
+      ].forEach(({ frequency, at, length }) => {
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, start + at);
+        gain.gain.exponentialRampToValueAtTime(volume, start + at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.start(start + at);
+        oscillator.stop(start + at + length + 0.02);
+        oscillator.onended = () => {
+          oscillator.disconnect();
+          gain.disconnect();
+        };
+      });
+    } catch (error) {
+      console.error('Error playing call end tone:', error);
+    }
+  }
+
+  /**
    * Stop all ringtones
    */
   stop(): void {
