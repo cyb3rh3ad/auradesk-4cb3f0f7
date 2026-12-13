@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { SplashScreen } from "@/components/SplashScreen";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CallProvider } from "@/contexts/CallContext";
+import { UploadQueueProvider } from "@/contexts/UploadQueueContext";
 import { PresenceProvider } from "@/contexts/PresenceContext";
 import { GlobalCallOverlay } from "@/components/call/GlobalCallOverlay";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -232,10 +233,11 @@ const App = () => {
           <AppUpdateChecker />
           <HashRouter>
             <AuthProvider>
-              <ThemeInit />
-              <OwnerInitializer />
-              <PasswordRecoveryRedirect />
-              <Routes>
+              <UploadQueueProvider>
+                <ThemeInit />
+                <OwnerInitializer />
+                <PasswordRecoveryRedirect />
+                <Routes>
                 <Route path="/" element={<RootRoute />} />
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/terms" element={<Suspense fallback={<RouteLoader />}><Terms /></Suspense>} />
@@ -278,7 +280,8 @@ const App = () => {
                     </ProtectedRoute>
                   }
                 />
-              </Routes>
+                </Routes>
+              </UploadQueueProvider>
             </AuthProvider>
           </HashRouter>
         </TooltipProvider>

@@ -164,6 +164,8 @@ export interface UploadJob {
   file: File | Blob;
   /** A valid sign-in token; asked again before every request, since a long upload outlives one. */
   getToken: () => Promise<string>;
+  /** A resumed durable job may already have reached storage before the app closed. */
+  mayAlreadyExist?: boolean;
   /** Bytes of this file sent so far. */
   onProgress?: (sentBytes: number) => void;
   signal?: AbortSignal;
@@ -256,7 +258,7 @@ export async function uploadToStorage(job: UploadJob): Promise<void> {
   };
 
   try {
-    await whole(false);
+    await whole(job.mayAlreadyExist === true);
   } catch (error) {
     if (!(error instanceof ConnectionLost)) throw error;
     onProgress?.(0);

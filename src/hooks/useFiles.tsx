@@ -1,11 +1,13 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
-import { displayFileName, storedFileName, uploadProblem } from '@/lib/fileNames';
-import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
-import { packFrom, downloadParts, manifestPath, parsePartsFolder, partsFolderName, removeParts, sampleRatio, saveBlob, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
+import { displayFileName, uploadProblem } from '@/lib/fileNames';
+import { speedMeter, transferNote, transferPercent } from '@/lib/upload';
+import { downloadParts, manifestPath, parsePartsFolder, removeParts, saveBlob } from '@/lib/fileParts';
+import { summarizeUploads } from '@/lib/uploadQueue';
+import { useUploadQueue } from '@/contexts/UploadQueueContext';
 import { fetchStorageUsage, storageUsageKey, useStorageUsage, type StorageUsage } from '@/hooks/useStorage';
 
 export type { StorageUsage };
@@ -42,14 +44,37 @@ export interface UploadState {
   percent: number;
   /** "312 MB of 1.2 GB · 24 MB/s · 37 s left" */
   note: string;
+  failed: number;
+  waiting: number;
 }
 
 export const useFiles = () => {
   const { user } = useAuth();
   const userId = user?.id;
   const queryClient = useQueryClient();
-  const [upload, setUpload] = useState<UploadState | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const { jobs: queueJobs, enqueueFiles, cancelUploads, retryUploads } = useUploadQueue();
+  const queuedUploads = useMemo(() => queueJobs.filter((job) => job.destination === 'files'), [queueJobs]);
+  const uploadMeter = useRef(speedMeter());
+  const upload: UploadState | null = useMemo(() => {
+    if (queuedUploads.length === 0) {
+      uploadMeter.current = speedMeter();
+      return null;
+    }
+    const summary = summarizeUploads(queuedUploads);
+    return {
+      name: queuedUploads.length === 1 ? queuedUploads[0].file.name : `${queuedUploads.length} files`,
+      done: queuedUploads.filter((job) => job.phase === 'uploaded').length,
+      total: summary.count,
+      percent: summary.percent,
+      failed: summary.failed,
+      waiting: summary.waiting,
+      note: summary.failed > 0
+        ? 'Some files need attention. Retry or cancel them.'
+        : summary.waiting > 0 || navigator.onLine === false
+          ? 'Paused — resumes automatically when the app and connection are available.'
+          : transferNote(summary.sentBytes, summary.totalBytes, uploadMeter.current(summary.sentBytes, Date.now())),
+    };
+  }, [queuedUploads]);
   const [download, setDownload] = useState<DownloadState | null>(null);
   const downloadAbortRef = useRef<AbortController | null>(null);
 
@@ -104,12 +129,9 @@ export const useFiles = () => {
     ]);
   }, [queryClient, userId]);
 
-  /** Uploads the files as they are, a few at a time, and reports once at the end. */
+  /** Checks allowance, then hands the original files to the durable app-wide queue. */
   const uploadFiles = async (picked: File[]) => {
     if (!userId || picked.length === 0 || upload) return;
-    const controller = new AbortController();
-    abortRef.current = controller;
-    // The same numbers the upload rule uses; read them now if the page has not yet.
     let usage: StorageUsage;
     try {
       usage = usageQuery.data ?? (await fetchStorageUsage());
@@ -118,7 +140,8 @@ export const useFiles = () => {
       return;
     }
     const failed: string[] = [];
-    let used = usage.usedBytes;
+    // Files already waiting here also need room; the backend remains the final authority.
+    let used = usage.usedBytes + queuedUploads.reduce((sum, job) => sum + job.file.size, 0);
     const fitting = picked.filter((file) => {
       const problem = uploadProblem(file.size, used, usage.limitBytes);
       if (problem) failed.push(`${file.name}: ${problem}`);
@@ -126,67 +149,19 @@ export const useFiles = () => {
       return !problem;
     });
 
-    const sent = fitting.map(() => 0);
-    let total = fitting.reduce((sum, f) => sum + f.size, 0);
-    let done = 0;
-    let shownAt = 0;
-    const meter = speedMeter();
-    const name = fitting.length === 1 ? fitting[0].name : `${fitting.length} files`;
-    const show = (force = false) => {
-      const now = Date.now();
-      if (!force && now - shownAt < 200) return;
-      shownAt = now;
-      const bytes = sent.reduce((sum, b) => sum + b, 0);
-      setUpload({ name, done, total: fitting.length, percent: transferPercent(bytes, total), note: transferNote(bytes, total, meter(bytes, now)) });
-    };
-    if (fitting.length > 0) show(true);
-
-    await runPool(fitting, PARALLEL_UPLOADS, async (file, i) => {
-      if (controller.signal.aborted) return;
-      try {
-        const stored = storedFileName(file.name, Date.now() + i);
-        const onProgress = (bytes: number) => { sent[i] = bytes; show(); };
-        // Big files that shrink go as packed parts; everything else as the one untouched file.
-        const from = packFrom(file);
-        const ratio = file.size >= from ? await sampleRatio(file) : null;
-        if (shouldSplit(file.size, ratio, from)) {
-          await uploadInParts({ bucket: BUCKET, folder: `${userId}/${partsFolderName(stored, file.size)}`, file, compress: ratio !== null, signal: controller.signal, onProgress });
-        } else {
-          await uploadToStorage({ bucket: BUCKET, path: `${userId}/${stored}`, file, signal: controller.signal, getToken: sessionToken, onProgress });
-        }
-        sent[i] = file.size;
-        done++;
-      } catch (error: any) {
-        total -= file.size - sent[i];
-        if (error?.name !== 'AbortError') {
-          console.error('Error uploading file:', error);
-          failed.push(`${file.name}: ${error?.message || 'Upload failed'}`);
-        }
-      }
-      show(true);
-    });
-
-    const wasCancelled = controller.signal.aborted;
-    abortRef.current = null;
-    setUpload(null);
-    await refresh();
-
+    if (fitting.length > 0) await enqueueFiles(fitting);
     if (failed.length > 0) {
       toast({
-        title: done > 0 ? `${done} of ${picked.length} files uploaded` : picked.length === 1 ? 'Upload failed' : 'Uploads failed',
+        title: fitting.length > 0 ? 'Some files were not added' : 'Upload failed',
         description: failed.slice(0, 3).join('\n') + (failed.length > 3 ? `\n…and ${failed.length - 3} more` : ''),
         variant: 'destructive',
       });
-    } else if (wasCancelled) {
-      toast({ title: 'Upload cancelled', description: done > 0 ? `${done} file${done === 1 ? '' : 's'} uploaded before that.` : undefined });
-    } else if (done > 0) {
-      toast({ title: done === 1 ? 'File uploaded' : `${done} files uploaded`, description: done === 1 ? picked[0].name : undefined });
     }
   };
 
-  const cancelUpload = () => {
-    abortRef.current?.abort();
-  };
+  const queuedIds = useMemo(() => queuedUploads.map((job) => job.id), [queuedUploads]);
+  const cancelUpload = useCallback(() => cancelUploads(queuedIds), [queuedIds, cancelUploads]);
+  const retryUpload = useCallback(() => retryUploads(queuedIds), [queuedIds, retryUploads]);
 
   /** A short-lived link to open a file in the page. */
   const fileLink = async (file: FileItem, seconds = 3600): Promise<string | null> => {
@@ -274,6 +249,7 @@ export const useFiles = () => {
     upload,
     uploadFiles,
     cancelUpload,
+    retryUpload,
     download,
     cancelDownload: () => downloadAbortRef.current?.abort(),
     fileLink,

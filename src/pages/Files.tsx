@@ -45,7 +45,7 @@ type SortDir = 'asc' | 'desc';
 const HOVER_ONLY = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 transition-opacity';
 
 const Files = () => {
-  const { files, loading, loadFailed, storageUsage, upload, uploadFiles, cancelUpload, download, cancelDownload, fileLink, fileBlob, downloadFile, deleteFile, refetch } = useFiles();
+  const { files, loading, loadFailed, storageUsage, upload, uploadFiles, cancelUpload, retryUpload, download, cancelDownload, fileLink, fileBlob, downloadFile, deleteFile, refetch } = useFiles();
   const [fileToDelete, setFileToDelete] = useState<FileItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -239,9 +239,11 @@ const Files = () => {
                 {upload.total > 1 ? `${upload.done} of ${upload.total} done • ` : ''}{upload.percent}% • {upload.note}
               </p>
             </div>
+            {upload.failed > 0 && <Button variant="outline" size="sm" onClick={retryUpload}>Retry</Button>}
             <Button variant="ghost" size="sm" onClick={cancelUpload}>Cancel</Button>
           </div>
           <Progress value={upload.percent} className="h-1.5" />
+          <p className="text-xs text-muted-foreground">You can leave this screen. Interrupted uploads resume when AuraDesk reopens.</p>
         </div>
       )}
 

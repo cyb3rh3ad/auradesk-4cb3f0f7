@@ -132,7 +132,7 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
   const lastMessageIdRef = useRef<string | null>(null);
   const prevScrollHeightRef = useRef(0);
   const { typingUsers, sendTypingEvent, stopTyping } = useTypingIndicator(conversationId);
-  const { uploading, progress: uploadProgress, uploadFile, uploadFiles, cancelUpload } = useChatFileUpload(conversationId);
+  const { uploading, progress: uploadProgress, uploadFile, uploadFiles, cancelUpload, retryUpload } = useChatFileUpload(conversationId);
   // Messages sent in a burst (a text plus several files) reach the chat in the order they were sent.
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
   const sendInOrder = (content: string) => {
@@ -285,10 +285,8 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
       setReplyTo(null);
     }
 
-    // The text goes out at once; files follow as each finishes, in the order they were picked.
-    if (files.length > 0) {
-      await uploadFiles(files, (i, url) => sendInOrder(`[file:${files[i].name}](${url})`));
-    }
+    // The durable queue delivers the attachments after upload, even if this screen closes.
+    if (files.length > 0) await uploadFiles(files);
   };
 
   const handleReact = (messageId: string, emoji: string) => {
@@ -342,19 +340,13 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
   };
 
   const handleCameraCapture = async (file: File) => {
-    const url = await uploadFile(file);
-    if (url) {
-      onSendMessage(`[file:${file.name}](${url})`);
-    }
+    await uploadFile(file);
   };
 
   const handleVoiceRecording = async (blob: Blob, durationMs: number) => {
     if (!conversationId || !user) return;
     const file = new File([blob], `voice_${Date.now()}.webm`, { type: blob.type });
-    const url = await uploadFile(file);
-    if (url) {
-      onSendMessage(`[voice:${durationMs}](${url})`);
-    }
+    await uploadFile(file, durationMs);
   };
 
   const removePendingFile = (index: number) => {
@@ -768,6 +760,7 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
         ref={fileInputRef}
         type="file"
         multiple
+        data-testid="chat-file-input"
         className="hidden"
         onChange={handleFileSelect}
       />
@@ -818,7 +811,11 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
                   Sending {uploadProgress.count === 1 ? '1 file' : `${uploadProgress.count} files`} • {uploadProgress.percent}% • {uploadProgress.note}
                 </p>
                 <Progress value={uploadProgress.percent} className="h-1.5" />
+                <p className="text-[11px] text-muted-foreground">You can leave this screen. Interrupted uploads resume when AuraDesk reopens.</p>
               </div>
+              {uploadProgress.failed > 0 && (
+                <Button type="button" variant="outline" size="sm" className="shrink-0 h-9" onClick={retryUpload}>Retry</Button>
+              )}
               <Button type="button" variant="ghost" size="sm" className="shrink-0 h-9" onClick={cancelUpload}>
                 Cancel
               </Button>
@@ -832,6 +829,7 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
             type="button"
             variant="ghost"
             size="icon"
+            aria-label="Attach files"
             className="h-10 w-10 md:h-11 md:w-11 text-muted-foreground hover:text-foreground touch-manipulation shrink-0 rounded-full"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
@@ -866,7 +864,8 @@ export const MessageArea = ({ messages: allMessages, onSendMessage, onEditMessag
               )}
               <Button 
                 type="submit" 
-                size="icon" 
+                size="icon"
+                aria-label="Send message"
                 disabled={!input.trim() && pendingFiles.length === 0}
                 className="shrink-0 bg-gradient-to-br from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 h-10 w-10 md:h-11 md:w-11 touch-manipulation rounded-full"
               >

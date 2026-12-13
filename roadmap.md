@@ -41,6 +41,8 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 ## Files page
 - [x] Uploads accept any file name (č/š/ž, #, emoji), show progress, can be cancelled; real names shown and kept on download; open, delete and the storage counter checked.
 - [x] Chat and Files uploads send the original file untouched over the fastest route, several files at once, with speed and time left; a dropped connection on a big file continues instead of restarting; videos play inside the chat. Checked with a photo, a video and a 40 MB file with the connection cut on purpose (150 MB files timed separately).
+- [x] Uploads keep running across screens and are saved before sending so a suspended/closed app or restarted device resumes them; recovered chat attachments deliver once. Checked at phone size by cutting the first connection and reloading both Files and Chat.
+- [ ] Long uploads with a real phone screen off — a browser/WebView may be suspended by the OS; the durable queue resumes on reopen, but uninterrupted native background transfer needs a real-device native build and test.
 - [ ] Downloading a file over 100 MB and uploading one of several GB — not tried here (largest test file was 150 MB).
 - [x] Massive files travel as packed parts and are rejoined on download (chat and Files); no size limit for one file. Checked with a 300 MB file: stored as 106 MB, fetched back identical both ways, deleted cleanly.
 - [x] Every file in a chat has a download button that saves the original to the device under its real name; the file stays in the chat. Checked with a photo, a video and a document (č/š/ž name) in the browser.

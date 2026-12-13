@@ -122,9 +122,12 @@ export interface PartsUpload {
   /** Bytes of the original file that are through so far. */
   onProgress?: (sentBytes: number) => void;
   signal?: AbortSignal;
+  /** Durable jobs reuse their addresses and keep pieces that arrived before an interruption. */
+  resumeExisting?: boolean;
+  preserveOnFailure?: boolean;
 }
 
-/** Uploads a file as parts and returns the address of its manifest. Leaves nothing behind if it fails. */
+/** Uploads parts and returns the manifest address; durable jobs may keep finished pieces for their next try. */
 export async function uploadInParts(job: PartsUpload): Promise<string> {
   const { bucket, folder, file, signal, onProgress } = job;
   const count = partCount(file.size);
@@ -155,6 +158,7 @@ export async function uploadInParts(job: PartsUpload): Promise<string> {
         file: body,
         getToken: sessionToken,
         signal: stop.signal,
+        mayAlreadyExist: job.resumeExisting,
         onProgress: (bytes) => {
           sent[i] = body.size > 0 ? (bytes / body.size) * plain.size : plain.size;
           report();
@@ -172,11 +176,12 @@ export async function uploadInParts(job: PartsUpload): Promise<string> {
       file: new Blob([JSON.stringify(manifest)], { type: 'application/json' }),
       getToken: sessionToken,
       signal: stop.signal,
+      mayAlreadyExist: job.resumeExisting,
     });
     return manifestPath(folder);
   } catch (error) {
     stop.abort();
-    removeParts(bucket, folder).catch(() => { /* best effort */ });
+    if (!job.preserveOnFailure) removeParts(bucket, folder).catch(() => { /* best effort */ });
     throw error;
   } finally {
     signal?.removeEventListener('abort', onAbort);
