@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { PARTS_SUFFIX, COMPRESS_FROM_BYTES, sampleRatio, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
+import { PARTS_SUFFIX, packFrom, sampleRatio, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
 import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
 
 const BUCKET = 'chat-files';
@@ -79,9 +79,10 @@ export const useChatFileUpload = (conversationId: string | null) => {
           job.sent = sent;
           publish();
         };
-        // Massive files go as packed parts; everything else as the one untouched file.
-        const ratio = file.size >= COMPRESS_FROM_BYTES ? await sampleRatio(file) : null;
-        if (shouldSplit(file.size, ratio)) {
+        // Big files that shrink go as packed parts; everything else as the one untouched file.
+        const from = packFrom(file);
+        const ratio = file.size >= from ? await sampleRatio(file) : null;
+        if (shouldSplit(file.size, ratio, from)) {
           path = await uploadInParts({ bucket: BUCKET, folder: path + PARTS_SUFFIX, file, compress: ratio !== null, signal: controller.signal, onProgress });
         } else {
           await uploadToStorage({ bucket: BUCKET, path, file, signal: controller.signal, getToken: sessionToken, onProgress });

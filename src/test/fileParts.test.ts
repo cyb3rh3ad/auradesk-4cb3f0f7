@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shouldSplit, SINGLE_FILE_BYTES, COMPRESS_FROM_BYTES, PART_BYTES, partCount, partRange, partName, isPartsPath, manifestPath, partsFolderName, parsePartsFolder } from '@/lib/fileParts';
+import { shouldSplit, packFrom, opensInApp, PACK_FROM_BYTES, SINGLE_FILE_BYTES, COMPRESS_FROM_BYTES, PART_BYTES, partCount, partRange, partName, isPartsPath, manifestPath, partsFolderName, parsePartsFolder } from '@/lib/fileParts';
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
@@ -20,6 +20,20 @@ describe('massive files in parts', () => {
     expect(shouldSplit(COMPRESS_FROM_BYTES, 0.4)).toBe(true);
     expect(shouldSplit(COMPRESS_FROM_BYTES - 1, 0.1)).toBe(false);
     expect(shouldSplit(1 * GB, 0.95)).toBe(false);
+  });
+
+  it('packs documents and data from 8 MB, but keeps photos, videos, sound and PDFs whole so they still open in the app', () => {
+    const doc = { name: 'export.csv', type: 'text/csv' };
+    const video = { name: 'holiday.MOV', type: '' };
+    expect(PACK_FROM_BYTES).toBe(8 * MB);
+    expect(packFrom(doc)).toBe(8 * MB);
+    expect(shouldSplit(8 * MB, 0.3, packFrom(doc))).toBe(true);
+    expect(shouldSplit(8 * MB - 1, 0.3, packFrom(doc))).toBe(false);
+    expect(shouldSplit(50 * MB, 0.95, packFrom(doc))).toBe(false);
+    expect(opensInApp(video)).toBe(true);
+    expect(opensInApp({ name: 'scan', type: 'application/pdf' })).toBe(true);
+    expect(packFrom(video)).toBe(COMPRESS_FROM_BYTES);
+    expect(shouldSplit(100 * MB, 0.3, packFrom(video))).toBe(false);
   });
 
   it('cuts a file into 32 MB pieces that cover it exactly', () => {

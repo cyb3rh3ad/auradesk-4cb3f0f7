@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { displayFileName, storedFileName, uploadProblem } from '@/lib/fileNames';
 import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
-import { COMPRESS_FROM_BYTES, downloadParts, manifestPath, parsePartsFolder, partsFolderName, removeParts, sampleRatio, saveBlob, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
+import { packFrom, downloadParts, manifestPath, parsePartsFolder, partsFolderName, removeParts, sampleRatio, saveBlob, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
 import { fetchStorageUsage, storageUsageKey, useStorageUsage, type StorageUsage } from '@/hooks/useStorage';
 
 export type { StorageUsage };
@@ -146,9 +146,10 @@ export const useFiles = () => {
       try {
         const stored = storedFileName(file.name, Date.now() + i);
         const onProgress = (bytes: number) => { sent[i] = bytes; show(); };
-        // Massive files go as packed parts; everything else as the one untouched file.
-        const ratio = file.size >= COMPRESS_FROM_BYTES ? await sampleRatio(file) : null;
-        if (shouldSplit(file.size, ratio)) {
+        // Big files that shrink go as packed parts; everything else as the one untouched file.
+        const from = packFrom(file);
+        const ratio = file.size >= from ? await sampleRatio(file) : null;
+        if (shouldSplit(file.size, ratio, from)) {
           await uploadInParts({ bucket: BUCKET, folder: `${userId}/${partsFolderName(stored, file.size)}`, file, compress: ratio !== null, signal: controller.signal, onProgress });
         } else {
           await uploadToStorage({ bucket: BUCKET, path: `${userId}/${stored}`, file, signal: controller.signal, getToken: sessionToken, onProgress });

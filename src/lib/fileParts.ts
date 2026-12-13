@@ -18,8 +18,10 @@ export const MANIFEST_NAME = 'manifest.json';
 export const PART_BYTES = 32 * MB;
 /** The largest file storage keeps as one object. */
 export const SINGLE_FILE_BYTES = 5 * 1024 * MB;
-/** From this size a file is tried for packing. */
+/** From this size any file is tried for packing, even one that opens inside the app. */
 export const COMPRESS_FROM_BYTES = 256 * MB;
+/** From this size a file that does not open inside the app (documents, data, project files) is tried for packing. */
+export const PACK_FROM_BYTES = 8 * MB;
 /** Packing must shrink a sample to at most this share of its size to be worth it. */
 export const WORTH_COMPRESSING = 0.9;
 /** A packed piece is kept only if it is at most this share of the plain piece. */
@@ -43,10 +45,22 @@ export const partName = (index: number) => String(index).padStart(6, '0');
 export const manifestPath = (folder: string) => `${folder}/${MANIFEST_NAME}`;
 export const isPartsPath = (path: string | null | undefined) => !!path && path.endsWith(`${PARTS_SUFFIX}/${MANIFEST_NAME}`);
 
-/** Whether a file goes in parts: always above 5 GB, otherwise only when packing really shrinks it. */
-export function shouldSplit(size: number, sampleRatio: number | null): boolean {
+const OPENS_IN_APP = /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp|svg|mp4|m4v|mov|webm|mkv|avi|mp3|m4a|aac|ogg|oga|opus|wav|flac|pdf)$/i;
+
+/** Photos, videos, sound and PDFs are shown or played inside the app, which a file in parts cannot be. */
+export const opensInApp = (file: { name: string; type?: string }) =>
+  /^(image|video|audio)\//.test(file.type || '') || file.type === 'application/pdf' || OPENS_IN_APP.test(file.name);
+
+/** The size from which this file is worth sampling for packing. */
+export const packFrom = (file: { name: string; type?: string }) => (opensInApp(file) ? COMPRESS_FROM_BYTES : PACK_FROM_BYTES);
+
+/**
+ * Whether a file goes in parts: always above 5 GB, otherwise only when packing really shrinks it.
+ * `from` is the size packing starts at for this file (`packFrom`).
+ */
+export function shouldSplit(size: number, sampleRatio: number | null, from: number = COMPRESS_FROM_BYTES): boolean {
   if (size > SINGLE_FILE_BYTES) return true;
-  return size >= COMPRESS_FROM_BYTES && sampleRatio !== null && sampleRatio <= WORTH_COMPRESSING;
+  return size >= from && sampleRatio !== null && sampleRatio <= WORTH_COMPRESSING;
 }
 
 /** Files page: the folder name carries the original size, so listing needs no extra requests. */
