@@ -15,9 +15,13 @@ import {
   CrownIcon,
   ShieldIcon,
   SettingsIcon,
-  MoreIcon,
-} from "@/components/icons/CosmicIcons";
-import { QrCode, Focus } from "lucide-react";
+} from "@/components/icons/SimpleIcons";
+import { QrCode, Focus, MoreHorizontal } from "lucide-react";
+
+// Same icon set as the side menu on computers; these two have no entry there.
+const MoreIcon = ({ className }: { className?: string; size?: string; isActive?: boolean; isHovered?: boolean }) => (
+  <MoreHorizontal className={cn("w-6 h-6", className)} />
+);
 import { QRScannerDialog } from "@/components/auth/QRScannerDialog";
 
 interface NavItemProps {
@@ -107,7 +111,7 @@ export const MobileNavBar = () => {
   const secondaryItems = [
     { icon: FilesIcon, label: "Files", path: "/files" },
     { icon: AIIcon, label: "AI", path: "/ai" },
-    { icon: ({ className, ...props }: any) => <Focus className={cn("w-5 h-5", className)} />, label: "Focus", path: "/focus" },
+    { icon: ({ className, ...props }: any) => <Focus className={cn("w-6 h-6", className)} />, label: "Focus", path: "/focus" },
     { icon: CrownIcon, label: "Plans", path: "/subscription" },
     ...(isOwner ? [{ icon: ShieldIcon, label: "Admin", path: "/admin" }] : []),
     { icon: SettingsIcon, label: "Settings", path: "/settings" },
@@ -196,7 +200,7 @@ export const MobileNavBar = () => {
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ delay: secondaryItems.length * 0.05 }}
                   >
-                    <QrCode className="w-5 h-5" />
+                    <QrCode className="w-6 h-6" />
                   </motion.div>
                   <span className="text-xs font-semibold">QR Scan</span>
                 </button>
