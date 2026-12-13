@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { MAX_UPLOAD_BYTES } from '@/lib/fileNames';
+import { PARTS_SUFFIX, COMPRESS_FROM_BYTES, sampleRatio, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
 import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
 
 const BUCKET = 'chat-files';
@@ -72,25 +72,20 @@ export const useChatFileUpload = (conversationId: string | null) => {
       const job = jobs.current.get(ids[i])!;
       let url: string | null = null;
       try {
-        if (file.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 5 GB each.');
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         // Layout the access rule relies on: <conversation>/<uploader>/<file>.
-        const path = `${conversationId}/${user.id}/${Date.now()}-${ids[i]}-${safeName}`;
-        await uploadToStorage({
-          bucket: BUCKET,
-          path,
-          file,
-          signal: controller.signal,
-          getToken: async () => {
-            const { data } = await supabase.auth.getSession();
-            if (!data.session?.access_token) throw new Error('You are signed out. Sign in and try again.');
-            return data.session.access_token;
-          },
-          onProgress: (sent) => {
-            job.sent = sent;
-            publish();
-          },
-        });
+        let path = `${conversationId}/${user.id}/${Date.now()}-${ids[i]}-${safeName}`;
+        const onProgress = (sent: number) => {
+          job.sent = sent;
+          publish();
+        };
+        // Massive files go as packed parts; everything else as the one untouched file.
+        const ratio = file.size >= COMPRESS_FROM_BYTES ? await sampleRatio(file) : null;
+        if (shouldSplit(file.size, ratio)) {
+          path = await uploadInParts({ bucket: BUCKET, folder: path + PARTS_SUFFIX, file, compress: ratio !== null, signal: controller.signal, onProgress });
+        } else {
+          await uploadToStorage({ bucket: BUCKET, path, file, signal: controller.signal, getToken: sessionToken, onProgress });
+        }
         url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
         job.sent = file.size;
       } catch (error: any) {

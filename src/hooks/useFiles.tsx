@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { displayFileName, storedFileName, uploadProblem } from '@/lib/fileNames';
 import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
+import { COMPRESS_FROM_BYTES, downloadParts, manifestPath, parsePartsFolder, partsFolderName, removeParts, sampleRatio, saveBlob, sessionToken, shouldSplit, uploadInParts } from '@/lib/fileParts';
 import { fetchStorageUsage, storageUsageKey, useStorageUsage, type StorageUsage } from '@/hooks/useStorage';
 
 export type { StorageUsage };
@@ -21,6 +22,14 @@ export interface FileItem {
   name: string;
   size: number;
   created_at: string;
+  /** Stored as packed parts (a massive file): it downloads, but cannot be previewed. */
+  parts?: boolean;
+}
+
+export interface DownloadState {
+  name: string;
+  percent: number;
+  note: string;
 }
 
 export interface UploadState {
@@ -35,23 +44,14 @@ export interface UploadState {
   note: string;
 }
 
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
 export const useFiles = () => {
   const { user } = useAuth();
   const userId = user?.id;
   const queryClient = useQueryClient();
   const [upload, setUpload] = useState<UploadState | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [download, setDownload] = useState<DownloadState | null>(null);
+  const downloadAbortRef = useRef<AbortController | null>(null);
 
   const filesQuery = useQuery({
     queryKey: ['files', userId],
@@ -66,7 +66,21 @@ export const useFiles = () => {
         });
         if (error) throw error;
         for (const f of data || []) {
-          if (!f.id) continue; // folders and placeholders
+          if (!f.id) {
+            // A folder: a massive file stored in parts, or something that is not a file.
+            const whole = parsePartsFolder(f.name);
+            if (whole) {
+              all.push({
+                id: `parts:${f.name}`,
+                path: `${userId}/${f.name}`,
+                name: displayFileName(whole.stored),
+                size: whole.size,
+                created_at: new Date(whole.createdMs).toISOString(),
+                parts: true,
+              });
+            }
+            continue;
+          }
           all.push({
             id: f.id,
             path: `${userId}/${f.name}`,
@@ -130,19 +144,15 @@ export const useFiles = () => {
     await runPool(fitting, PARALLEL_UPLOADS, async (file, i) => {
       if (controller.signal.aborted) return;
       try {
-        await uploadToStorage({
-          bucket: BUCKET,
-          path: `${userId}/${storedFileName(file.name, Date.now() + i)}`,
-          file,
-          signal: controller.signal,
-          // A fresh sign-in token per request: a long upload can outlive the previous one.
-          getToken: async () => {
-            const { data } = await supabase.auth.getSession();
-            if (!data.session?.access_token) throw new Error('You are signed out. Sign in and try again.');
-            return data.session.access_token;
-          },
-          onProgress: (bytes) => { sent[i] = bytes; show(); },
-        });
+        const stored = storedFileName(file.name, Date.now() + i);
+        const onProgress = (bytes: number) => { sent[i] = bytes; show(); };
+        // Massive files go as packed parts; everything else as the one untouched file.
+        const ratio = file.size >= COMPRESS_FROM_BYTES ? await sampleRatio(file) : null;
+        if (shouldSplit(file.size, ratio)) {
+          await uploadInParts({ bucket: BUCKET, folder: `${userId}/${partsFolderName(stored, file.size)}`, file, compress: ratio !== null, signal: controller.signal, onProgress });
+        } else {
+          await uploadToStorage({ bucket: BUCKET, path: `${userId}/${stored}`, file, signal: controller.signal, getToken: sessionToken, onProgress });
+        }
         sent[i] = file.size;
         done++;
       } catch (error: any) {
@@ -191,6 +201,32 @@ export const useFiles = () => {
 
   const downloadFile = async (file: FileItem) => {
     try {
+      if (file.parts) {
+        if (download) return;
+        const controller = new AbortController();
+        downloadAbortRef.current = controller;
+        const meter = speedMeter();
+        let shownAt = 0;
+        setDownload({ name: file.name, percent: 0, note: transferNote(0, file.size, 0) });
+        try {
+          await downloadParts({
+            bucket: BUCKET,
+            manifest: manifestPath(file.path),
+            name: file.name,
+            signal: controller.signal,
+            onProgress: (received, total) => {
+              const now = Date.now();
+              if (now - shownAt < 200 && received < total) return;
+              shownAt = now;
+              setDownload({ name: file.name, percent: transferPercent(received, total), note: transferNote(received, total, meter(received, now)) });
+            },
+          });
+        } finally {
+          downloadAbortRef.current = null;
+          setDownload(null);
+        }
+        return;
+      }
       if (file.size > DIRECT_DOWNLOAD_BYTES) {
         const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(file.path, 300, { download: file.name });
         if (error || !data?.signedUrl) throw error || new Error('No link');
@@ -204,16 +240,21 @@ export const useFiles = () => {
       }
       saveBlob(await fileBlob(file), file.name);
     } catch (error: any) {
+      if (error?.name === 'AbortError') return;
       console.error('Error downloading file:', error);
-      toast({ title: 'Could not download the file', description: 'Please try again.', variant: 'destructive' });
+      toast({ title: 'Could not download the file', description: file.parts && error?.message ? error.message : 'Please try again.', variant: 'destructive' });
     }
   };
 
   const deleteFile = async (file: FileItem) => {
     try {
-      const { data, error } = await supabase.storage.from(BUCKET).remove([file.path]);
-      if (error) throw error;
-      if (!data || data.length === 0) throw new Error('Nothing was removed');
+      if (file.parts) {
+        await removeParts(BUCKET, file.path);
+      } else {
+        const { data, error } = await supabase.storage.from(BUCKET).remove([file.path]);
+        if (error) throw error;
+        if (!data || data.length === 0) throw new Error('Nothing was removed');
+      }
       queryClient.setQueryData<FileItem[]>(['files', userId], (old) => old?.filter((f) => f.id !== file.id));
       toast({ title: 'File deleted', description: file.name });
     } catch (error: any) {
@@ -232,6 +273,8 @@ export const useFiles = () => {
     upload,
     uploadFiles,
     cancelUpload,
+    download,
+    cancelDownload: () => downloadAbortRef.current?.abort(),
     fileLink,
     fileBlob,
     downloadFile,

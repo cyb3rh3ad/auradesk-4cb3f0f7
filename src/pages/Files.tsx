@@ -45,7 +45,7 @@ type SortDir = 'asc' | 'desc';
 const HOVER_ONLY = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 transition-opacity';
 
 const Files = () => {
-  const { files, loading, loadFailed, storageUsage, upload, uploadFiles, cancelUpload, fileLink, fileBlob, downloadFile, deleteFile, refetch } = useFiles();
+  const { files, loading, loadFailed, storageUsage, upload, uploadFiles, cancelUpload, download, cancelDownload, fileLink, fileBlob, downloadFile, deleteFile, refetch } = useFiles();
   const [fileToDelete, setFileToDelete] = useState<FileItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -65,7 +65,7 @@ const Files = () => {
   // Small pictures for image files in the grid.
   useEffect(() => {
     if (viewMode !== 'grid') return;
-    const missing = files.filter((f) => fileKind(f.name) === 'image' && !requestedThumbs.current.has(f.path));
+    const missing = files.filter((f) => fileKind(f.name) === 'image' && !f.parts && !requestedThumbs.current.has(f.path));
     missing.forEach((f) => requestedThumbs.current.add(f.path));
     missing.forEach(async (f) => {
       const url = await fileLink(f);
@@ -139,7 +139,7 @@ const Files = () => {
     }
   };
 
-  const openFile = (file: FileItem) => (canPreview(file.name) ? handlePreview(file) : downloadFile(file));
+  const openFile = (file: FileItem) => (canPreview(file.name) && !file.parts ? handlePreview(file) : downloadFile(file));
 
   const handleDelete = async () => {
     if (!fileToDelete) return;
@@ -212,6 +212,21 @@ const Files = () => {
         </div>
         <Progress value={storagePercentage} className="h-1.5" />
       </div>
+
+      {/* A massive file being fetched and put back together */}
+      {download && (
+        <div className="rounded-xl border bg-card/60 p-3 space-y-2" role="status" data-testid="download-progress">
+          <div className="flex items-center gap-3">
+            <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium truncate">Downloading {download.name}</p>
+              <p className="text-xs text-muted-foreground">{download.percent}% • {download.note}</p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={cancelDownload}>Cancel</Button>
+          </div>
+          <Progress value={download.percent} className="h-1.5" />
+        </div>
+      )}
 
       {/* Upload in progress */}
       {upload && (
@@ -378,7 +393,7 @@ const Files = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        {canPreview(file.name) && (
+                        {canPreview(file.name) && !file.parts && (
                           <Button variant="ghost" size="icon" aria-label={`Open ${file.name}`} className={`h-9 w-9 ${HOVER_ONLY}`} onClick={() => handlePreview(file)}>
                             <Eye className="w-4 h-4" />
                           </Button>

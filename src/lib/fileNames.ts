@@ -1,8 +1,6 @@
 // How the Files page names things. Storage only accepts plain characters in a file's
 // address, so the real name is stored in a reversible plain form and shown decoded.
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024; // the platform's largest single file
-
 const SAFE = /[A-Za-z0-9._ ()-]/;
 const MAX_STORED_NAME = 400;
 
@@ -80,7 +78,6 @@ export function formatFileSize(bytes: number): string {
 
 /** Why a file cannot be uploaded, or null when it can. */
 export function uploadProblem(size: number, usedBytes: number, limitBytes: number): string | null {
-  if (size > MAX_UPLOAD_BYTES) return 'Files can be up to 5 GB each.';
   if (usedBytes + size > limitBytes) return `Not enough storage left (${formatFileSize(Math.max(0, limitBytes - usedBytes))} free).`;
   return null;
 }

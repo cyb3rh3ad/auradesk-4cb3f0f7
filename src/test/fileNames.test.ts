@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { storedFileName, displayFileName, fileKind, canPreview, formatFileSize, uploadProblem, MAX_UPLOAD_BYTES } from '@/lib/fileNames';
+import { storedFileName, displayFileName, fileKind, canPreview, formatFileSize, uploadProblem } from '@/lib/fileNames';
 
 const GB = 1024 ** 3;
 // What the storage service accepts in a file's address.
@@ -33,8 +33,8 @@ describe('file names on the Files page', () => {
     expect(canPreview('archive.zip')).toBe(false);
   });
 
-  it('refuses a file over 5 GB or one that does not fit the plan', () => {
-    expect(uploadProblem(MAX_UPLOAD_BYTES + 1, 0, 100 * GB)).toMatch(/5 GB/);
+  it('has no size limit for one file, only the space the plan has left', () => {
+    expect(uploadProblem(60 * GB, 0, 100 * GB)).toBeNull();
     expect(uploadProblem(2 * GB, 99 * GB, 100 * GB)).toMatch(/Not enough storage/);
     expect(uploadProblem(1 * GB, 99 * GB, 100 * GB)).toBeNull();
   });

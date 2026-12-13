@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Message } from '@/hooks/useMessages';
-import { ChatImage, ChatVideo, ChatFileLink } from './ChatFile';
+import { ChatImage, ChatVideo, ChatFileLink, ChatPartsFile } from './ChatFile';
+import { chatFilePath } from '@/lib/chatFilePath';
+import { isPartsPath } from '@/lib/fileParts';
 import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTypingIndicator } from '@/hooks/useTypingIndicator';
@@ -418,6 +420,11 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
     if (fileInfo) {
       const Icon = getFileIcon(fileInfo.name);
       
+      // A massive file sent in parts has no single address to show or play: it downloads.
+      if (isPartsPath(chatFilePath(fileInfo.url))) {
+        return <ChatPartsFile url={fileInfo.url} name={fileInfo.name} isOwn={isOwn} icon={Icon} />;
+      }
+
       if (isImageFile(fileInfo.name)) {
         return <ChatImage url={fileInfo.url} name={fileInfo.name} />;
       }
