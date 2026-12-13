@@ -11,10 +11,11 @@ export const isHandheld = (d: DeviceInfo) =>
   /Android|iPhone|iPad|iPod|Mobile/i.test(d.userAgent) || (/Macintosh/i.test(d.userAgent) && d.maxTouchPoints > 1);
 
 /**
- * Phone and tablet browsers cannot capture the screen, even where they expose the function,
- * so they are never offered it.
+ * Any device whose browser offers screen capture may share: computers, and iPhones and iPads from iOS 27.
+ * Android browsers and the Android app do not offer it, so they show the camera instead; a browser that
+ * offers it and then fails is moved to the camera by the call room.
  */
-export const canShareScreen = (d: DeviceInfo) => d.hasDisplayCapture && !isHandheld(d);
+export const canShareScreen = (d: DeviceInfo) => d.hasDisplayCapture;
 
 /** How the person who asked for help shows the problem: their screen, or their camera where no screen can be shared. */
 export const helpShowMode = (d: DeviceInfo): 'screen' | 'camera' => (canShareScreen(d) ? 'screen' : 'camera');

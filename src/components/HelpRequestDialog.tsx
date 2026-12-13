@@ -117,7 +117,7 @@ export const HelpRequestDialog = ({ open, onOpenChange }: HelpRequestDialogProps
         <DialogHeader>
           <DialogTitle>Request Help</DialogTitle>
           <DialogDescription>
-            Describe your problem and choose who to ask. The first person to accept is connected to you by voice and can see your screen once you share it — on a phone or tablet, your camera instead.
+            Describe your problem and choose who to ask. The first person to accept is connected to you by voice and can see your screen once you share it — or your camera, on a device that can't share its screen.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">

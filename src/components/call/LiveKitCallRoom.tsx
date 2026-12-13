@@ -503,7 +503,7 @@ function CallUI({
     }
   };
 
-  // Phones and tablets cannot share their screen from a browser; they show their camera instead.
+  // A device whose browser cannot share its screen (Android phones and tablets, older iPhones) shows its camera instead.
   const [canShareScreen, setCanShareScreen] = useState(() => deviceCanShareScreen(thisDevice()));
   const handheld = isHandheld(thisDevice());
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -540,16 +540,16 @@ function CallUI({
         if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') {
           console.error('[Call] Screen sharing failed:', err);
           // A browser that offers screen sharing but cannot do it gets the camera way of showing things.
-          if (err?.name === 'NotSupportedError' || err?.name === 'TypeError') setCanShareScreen(false);
+          if (err?.name === 'NotSupportedError' || err?.name === 'TypeError' || (handheld && err?.name !== 'InvalidStateError')) setCanShareScreen(false);
           else setShareProblem("Your screen couldn't be shared. Try again.");
         }
       }
     },
-    [localParticipant],
+    [localParticipant, handheld],
   );
 
   // In a help session, the person who asked shows the problem the moment they connect:
-  // the screen picker on a computer, the back camera on a phone or tablet.
+  // the screen picker where the device has one, the back camera where it does not.
   useEffect(() => {
     if (screenRole !== 'share' || connection !== ConnectionState.Connected) return;
     if (canShareScreen) {
@@ -811,7 +811,7 @@ function CallUI({
         </div>
       )}
 
-      <div className={cn("relative z-10 flex items-center justify-center gap-4 pb-6 pt-3", isCompact && "pb-3 pt-2 gap-3")}>
+      <div className={cn("relative z-10 flex items-center justify-center gap-2 sm:gap-4 px-2 pb-6 pt-3", isCompact && "pb-3 pt-2 gap-3")}>
         <Button
           onClick={handleToggleMute}
           variant="outline"
@@ -819,7 +819,7 @@ function CallUI({
           aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
           className={cn(
             "rounded-full transition-all",
-            isCompact ? "h-10 w-10" : "h-14 w-14",
+            isCompact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14",
             isMuted ? "bg-muted/80 text-muted-foreground border-border/50" : "bg-card/80 text-foreground border-border/30 hover:bg-card",
           )}
         >
@@ -833,7 +833,7 @@ function CallUI({
           aria-label={isCameraOff ? 'Turn camera on' : 'Turn camera off'}
           className={cn(
             "rounded-full transition-all",
-            isCompact ? "h-10 w-10" : "h-14 w-14",
+            isCompact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14",
             isCameraOff ? "bg-muted/80 text-muted-foreground border-border/50" : "bg-card/80 text-foreground border-border/30 hover:bg-card",
           )}
         >
@@ -846,7 +846,7 @@ function CallUI({
             variant="outline"
             size="icon"
             aria-label="Switch camera"
-            className={cn("rounded-full bg-card/80 text-foreground border-border/30 hover:bg-card", isCompact ? "h-10 w-10" : "h-14 w-14")}
+            className={cn("rounded-full bg-card/80 text-foreground border-border/30 hover:bg-card", isCompact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14")}
           >
             <SwitchCamera className={isCompact ? "w-4 h-4" : "w-5 h-5"} />
           </Button>
@@ -860,7 +860,7 @@ function CallUI({
             aria-label={isSharingScreen ? 'Stop sharing screen' : 'Share screen'}
             className={cn(
               "rounded-full transition-all",
-              isCompact ? "h-10 w-10" : "h-14 w-14",
+              isCompact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14",
               isSharingScreen ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90" : "bg-card/80 text-foreground border-border/30 hover:bg-card",
             )}
           >
@@ -876,7 +876,7 @@ function CallUI({
                 size="icon"
                 aria-label="Video quality"
                 disabled={changingQuality}
-                className={cn("rounded-full bg-card/80 text-foreground border-border/30 hover:bg-card", isCompact ? "h-10 w-10" : "h-14 w-14")}
+                className={cn("rounded-full bg-card/80 text-foreground border-border/30 hover:bg-card", isCompact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14")}
               >
                 {changingQuality ? (
                   <Loader2 className={cn("animate-spin", isCompact ? "w-4 h-4" : "w-5 h-5")} />
@@ -908,7 +908,7 @@ function CallUI({
           onClick={handleEndCall}
           size="icon"
           aria-label="End call"
-          className={cn("rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20", isCompact ? "h-10 w-10" : "h-14 w-14")}
+          className={cn("rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20", isCompact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14")}
         >
           <PhoneOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} />
         </Button>
