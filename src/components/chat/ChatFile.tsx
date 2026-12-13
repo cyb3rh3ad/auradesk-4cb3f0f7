@@ -40,3 +40,32 @@ export const ChatFileLink = ({ url, name, isOwn, icon: Icon }: { url: string; na
     </a>
   );
 };
+
+/** A video that plays in the chat straight from the original file, without downloading it first. */
+export const ChatVideo = ({ url, name }: { url: string; name: string }) => {
+  const link = useChatFileUrl(url);
+  return (
+    <div>
+      {link ? (
+        <video
+          src={link}
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={name}
+          className="w-[240px] md:w-[320px] max-h-[360px] rounded-lg bg-black"
+        />
+      ) : (
+        <div className="w-[240px] h-[160px] rounded-lg bg-muted/40 animate-pulse" />
+      )}
+      <a
+        href={link ?? undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block text-[11px] mt-1 opacity-70 truncate underline underline-offset-2"
+      >
+        {name}
+      </a>
+    </div>
+  );
+};

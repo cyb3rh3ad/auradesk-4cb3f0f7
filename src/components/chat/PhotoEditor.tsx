@@ -56,15 +56,19 @@ export const PhotoEditor = ({ imageUrl, onSend, onRetake }: PhotoEditorProps) =>
       // Size canvas to fill container while maintaining aspect ratio
       const containerRect = container.getBoundingClientRect();
       const scale = Math.min(containerRect.width / img.width, containerRect.height / img.height);
-      canvas.width = containerRect.width;
-      canvas.height = containerRect.height;
+      // Keep the photo's own sharpness: the drawing surface has as many dots as the photo
+      // needs (capped so undo steps stay affordable on phones), not as few as the screen shows.
+      const area = containerRect.width * containerRect.height;
+      const detail = Math.max(1, Math.min(1 / scale, Math.sqrt(12_000_000 / area)));
+      canvas.width = Math.round(containerRect.width * detail);
+      canvas.height = Math.round(containerRect.height * detail);
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
       // Draw image centered
-      const drawW = img.width * scale;
-      const drawH = img.height * scale;
+      const drawW = img.width * scale * detail;
+      const drawH = img.height * scale * detail;
       const offsetX = (canvas.width - drawW) / 2;
       const offsetY = (canvas.height - drawH) / 2;
       ctx.fillStyle = '#000';
@@ -100,7 +104,7 @@ export const PhotoEditor = ({ imageUrl, onSend, onRetake }: PhotoEditorProps) =>
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    setDrawHistory(prev => [...prev, ctx.getImageData(0, 0, canvas.width, canvas.height)]);
+    setDrawHistory(prev => [...prev.slice(-7), ctx.getImageData(0, 0, canvas.width, canvas.height)]);
   }, []);
 
   const handleUndo = useCallback(() => {
@@ -209,7 +213,7 @@ export const PhotoEditor = ({ imageUrl, onSend, onRetake }: PhotoEditorProps) =>
       ctx.fillText(overlay.text, x, y);
     });
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.97);
     onSend(dataUrl);
   }, [textOverlays, onSend]);
 

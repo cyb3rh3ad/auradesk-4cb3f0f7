@@ -40,7 +40,9 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 
 ## Files page
 - [x] Uploads accept any file name (č/š/ž, #, emoji), show progress, can be cancelled; real names shown and kept on download; open, delete and the storage counter checked.
-- [ ] Downloading a file over 100 MB and uploading one of several GB — not tried here (largest test file was 60 MB).
+- [x] Chat and Files uploads send the original file untouched over the fastest route, several files at once, with speed and time left; a dropped connection on a big file continues instead of restarting; videos play inside the chat. Checked with a photo, a video and a 40 MB file with the connection cut on purpose (150 MB files timed separately).
+- [ ] Downloading a file over 100 MB and uploading one of several GB — not tried here (largest test file was 150 MB).
+- [ ] One file larger than 5 GB — the platform's ceiling for a single file; going past it would mean splitting files into parts and rejoining them on download. Not built.
 
 ## Help requests
 - [x] "Connect & Help" starts a voice session with the person who asked and shows their screen once they share it; any call can now share a screen. Checked between two accounts in the preview.

@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase-config';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { displayFileName, storedFileName, uploadProblem } from '@/lib/fileNames';
+import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
 import { fetchStorageUsage, storageUsageKey, useStorageUsage, type StorageUsage } from '@/hooks/useStorage';
 
 export type { StorageUsage };
@@ -24,11 +24,15 @@ export interface FileItem {
 }
 
 export interface UploadState {
+  /** The file's name, or "5 files". */
   name: string;
-  index: number;
+  /** Files finished so far. */
+  done: number;
   total: number;
-  /** 0–100 for the current file. */
+  /** 0–100 across all the files. */
   percent: number;
+  /** "312 MB of 1.2 GB · 24 MB/s · 37 s left" */
+  note: string;
 }
 
 function saveBlob(blob: Blob, name: string) {
@@ -42,21 +46,12 @@ function saveBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-function uploadMessage(status: number, body: string): string {
-  let message = '';
-  try { message = JSON.parse(body)?.message || JSON.parse(body)?.error || ''; } catch { /* not JSON */ }
-  if (status === 413 || /maximum allowed size|too large/i.test(message)) return 'This file is too large.';
-  if (/row-level security|unauthorized/i.test(message)) return 'Your storage is full, or you are signed out.';
-  return message || 'The upload failed. Check your connection and try again.';
-}
-
 export const useFiles = () => {
   const { user } = useAuth();
   const userId = user?.id;
   const queryClient = useQueryClient();
   const [upload, setUpload] = useState<UploadState | null>(null);
-  const xhrRef = useRef<XMLHttpRequest | null>(null);
-  const cancelledRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const filesQuery = useQuery({
     queryKey: ['files', userId],
@@ -95,27 +90,11 @@ export const useFiles = () => {
     ]);
   }, [queryClient, userId]);
 
-  const sendFile = (file: File, path: string, token: string, onPercent: (p: number) => void) =>
-    new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhrRef.current = xhr;
-      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onPercent(Math.round((e.loaded / e.total) * 100)); };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(uploadMessage(xhr.status, xhr.responseText))));
-      xhr.onerror = () => reject(new Error('The connection was lost during the upload.'));
-      xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
-      xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`);
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
-      xhr.setRequestHeader('x-upsert', 'false');
-      xhr.setRequestHeader('cache-control', 'max-age=3600');
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-      xhr.send(file);
-    });
-
-  /** Uploads the files one after another and reports once at the end. */
+  /** Uploads the files as they are, a few at a time, and reports once at the end. */
   const uploadFiles = async (picked: File[]) => {
     if (!userId || picked.length === 0 || upload) return;
-    cancelledRef.current = false;
+    const controller = new AbortController();
+    abortRef.current = controller;
     // The same numbers the upload rule uses; read them now if the page has not yet.
     let usage: StorageUsage;
     try {
@@ -124,32 +103,60 @@ export const useFiles = () => {
       toast({ title: 'Upload failed', description: 'Could not check your free space. Try again.', variant: 'destructive' });
       return;
     }
-    let used = usage.usedBytes;
-    let done = 0;
     const failed: string[] = [];
-
-    for (let i = 0; i < picked.length && !cancelledRef.current; i++) {
-      const file = picked[i];
+    let used = usage.usedBytes;
+    const fitting = picked.filter((file) => {
       const problem = uploadProblem(file.size, used, usage.limitBytes);
-      if (problem) { failed.push(`${file.name}: ${problem}`); continue; }
-      setUpload({ name: file.name, index: i + 1, total: picked.length, percent: 0 });
+      if (problem) failed.push(`${file.name}: ${problem}`);
+      else used += file.size;
+      return !problem;
+    });
+
+    const sent = fitting.map(() => 0);
+    let total = fitting.reduce((sum, f) => sum + f.size, 0);
+    let done = 0;
+    let shownAt = 0;
+    const meter = speedMeter();
+    const name = fitting.length === 1 ? fitting[0].name : `${fitting.length} files`;
+    const show = (force = false) => {
+      const now = Date.now();
+      if (!force && now - shownAt < 200) return;
+      shownAt = now;
+      const bytes = sent.reduce((sum, b) => sum + b, 0);
+      setUpload({ name, done, total: fitting.length, percent: transferPercent(bytes, total), note: transferNote(bytes, total, meter(bytes, now)) });
+    };
+    if (fitting.length > 0) show(true);
+
+    await runPool(fitting, PARALLEL_UPLOADS, async (file, i) => {
+      if (controller.signal.aborted) return;
       try {
-        // A fresh sign-in token per file: a long upload can outlive the previous one.
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        if (!token) throw new Error('You are signed out. Sign in and try again.');
-        const path = `${userId}/${storedFileName(file.name, Date.now())}`;
-        await sendFile(file, path, token, (percent) => setUpload((u) => (u ? { ...u, percent } : u)));
-        used += file.size;
+        await uploadToStorage({
+          bucket: BUCKET,
+          path: `${userId}/${storedFileName(file.name, Date.now() + i)}`,
+          file,
+          signal: controller.signal,
+          // A fresh sign-in token per request: a long upload can outlive the previous one.
+          getToken: async () => {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session?.access_token) throw new Error('You are signed out. Sign in and try again.');
+            return data.session.access_token;
+          },
+          onProgress: (bytes) => { sent[i] = bytes; show(); },
+        });
+        sent[i] = file.size;
         done++;
       } catch (error: any) {
-        if (error?.name === 'AbortError') break;
-        console.error('Error uploading file:', error);
-        failed.push(`${file.name}: ${error?.message || 'Upload failed'}`);
+        total -= file.size - sent[i];
+        if (error?.name !== 'AbortError') {
+          console.error('Error uploading file:', error);
+          failed.push(`${file.name}: ${error?.message || 'Upload failed'}`);
+        }
       }
-    }
+      show(true);
+    });
 
-    xhrRef.current = null;
+    const wasCancelled = controller.signal.aborted;
+    abortRef.current = null;
     setUpload(null);
     await refresh();
 
@@ -159,7 +166,7 @@ export const useFiles = () => {
         description: failed.slice(0, 3).join('\n') + (failed.length > 3 ? `\n…and ${failed.length - 3} more` : ''),
         variant: 'destructive',
       });
-    } else if (cancelledRef.current) {
+    } else if (wasCancelled) {
       toast({ title: 'Upload cancelled', description: done > 0 ? `${done} file${done === 1 ? '' : 's'} uploaded before that.` : undefined });
     } else if (done > 0) {
       toast({ title: done === 1 ? 'File uploaded' : `${done} files uploaded`, description: done === 1 ? picked[0].name : undefined });
@@ -167,8 +174,7 @@ export const useFiles = () => {
   };
 
   const cancelUpload = () => {
-    cancelledRef.current = true;
-    xhrRef.current?.abort();
+    abortRef.current?.abort();
   };
 
   /** A short-lived link to open a file in the page. */

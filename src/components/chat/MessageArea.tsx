@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Message } from '@/hooks/useMessages';
-import { ChatImage, ChatFileLink } from './ChatFile';
+import { ChatImage, ChatVideo, ChatFileLink } from './ChatFile';
+import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTypingIndicator } from '@/hooks/useTypingIndicator';
 import { useCall } from '@/contexts/CallContext';
@@ -80,6 +81,11 @@ const isImageFile = (name: string) => {
   return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(ext);
 };
 
+const isVideoFile = (name: string) => {
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  return ['mp4', 'webm', 'mov', 'm4v'].includes(ext);
+};
+
 const formatFileSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -108,7 +114,7 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   const lastMessageIdRef = useRef<string | null>(null);
   const prevScrollHeightRef = useRef(0);
   const { typingUsers, sendTypingEvent, stopTyping } = useTypingIndicator(conversationId);
-  const { uploading, uploadFile, maxFileSizeLabel } = useChatFileUpload(conversationId);
+  const { uploading, progress: uploadProgress, uploadFile, uploadFiles, cancelUpload } = useChatFileUpload(conversationId);
   const { generateReply, isGenerating } = useAIAutoReply();
   const isKeyboardOpen = useKeyboardVisibility();
 
@@ -243,16 +249,9 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (pendingFiles.length > 0) {
-      for (const file of pendingFiles) {
-        const url = await uploadFile(file);
-        if (url) {
-          onSendMessage(`[file:${file.name}](${url})`);
-        }
-      }
-      setPendingFiles([]);
-    }
-    
+    const files = pendingFiles;
+    if (files.length > 0) setPendingFiles([]);
+
     if (input.trim()) {
       stopTyping(currentUserName);
       const messageText = replyTo
@@ -261,6 +260,11 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       onSendMessage(messageText);
       setInput('');
       setReplyTo(null);
+    }
+
+    // The text goes out at once; files follow as each finishes, in the order they were picked.
+    if (files.length > 0) {
+      await uploadFiles(files, (i, url) => onSendMessage(`[file:${files[i].name}](${url})`));
     }
   };
 
@@ -416,6 +420,10 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       
       if (isImageFile(fileInfo.name)) {
         return <ChatImage url={fileInfo.url} name={fileInfo.name} />;
+      }
+
+      if (isVideoFile(fileInfo.name)) {
+        return <ChatVideo url={fileInfo.url} name={fileInfo.name} />;
       }
 
       return <ChatFileLink url={fileInfo.url} name={fileInfo.name} isOwn={isOwn} icon={Icon} />;
@@ -758,6 +766,23 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
           </div>
         )}
         
+        {/* Upload in progress */}
+        {uploadProgress && (
+          <div className="px-3 md:px-4 pt-2" role="status" data-testid="chat-upload-progress">
+            <div className="flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-2">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-xs text-muted-foreground truncate">
+                  Sending {uploadProgress.count === 1 ? '1 file' : `${uploadProgress.count} files`} • {uploadProgress.percent}% • {uploadProgress.note}
+                </p>
+                <Progress value={uploadProgress.percent} className="h-1.5" />
+              </div>
+              <Button type="button" variant="ghost" size="sm" className="shrink-0 h-9" onClick={cancelUpload}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="p-2 md:p-4 pb-3 md:pb-4 flex gap-1.5 md:gap-3 items-center safe-area-pb">
           {/* Attachment button */}
           <Button

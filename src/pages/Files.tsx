@@ -221,7 +221,7 @@ const Files = () => {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium truncate">{upload.name}</p>
               <p className="text-xs text-muted-foreground">
-                {upload.total > 1 ? `File ${upload.index} of ${upload.total} • ` : ''}{upload.percent}%
+                {upload.total > 1 ? `${upload.done} of ${upload.total} done • ` : ''}{upload.percent}% • {upload.note}
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={cancelUpload}>Cancel</Button>

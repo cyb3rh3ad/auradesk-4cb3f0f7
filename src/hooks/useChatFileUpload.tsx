@@ -1,170 +1,132 @@
-import { useState, useRef, useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { MAX_UPLOAD_BYTES } from '@/lib/fileNames';
+import { PARALLEL_UPLOADS, runPool, speedMeter, transferNote, transferPercent, uploadToStorage } from '@/lib/upload';
 
-// No practical client-side limit — the server/bucket limit (5GB) is the real cap
-const ABSOLUTE_MAX = 5 * 1024 * 1024 * 1024;
+const BUCKET = 'chat-files';
+let sequence = 0;
 
-// Files above this threshold use createSignedUploadUrl for reliability
-const LARGE_FILE_THRESHOLD = 50 * 1024 * 1024; // 50 MB
+export interface ChatUploadProgress {
+  /** 0–100 across every file being sent. */
+  percent: number;
+  /** "312 MB of 1.2 GB · 24 MB/s · 37 s left" */
+  note: string;
+  /** Files still on their way. */
+  count: number;
+}
 
+/** Sends chat attachments exactly as picked, several at once, with real progress. */
 export const useChatFileUpload = (conversationId: string | null) => {
   const { user } = useAuth();
-  const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [progress, setProgress] = useState<ChatUploadProgress | null>(null);
+  const jobs = useRef(new Map<number, { sent: number; total: number; done: boolean }>());
   const abortRef = useRef<AbortController | null>(null);
-  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const meterRef = useRef(speedMeter());
+  const shownAt = useRef(0);
+
+  const publish = useCallback((force = false) => {
+    const now = Date.now();
+    if (!force && now - shownAt.current < 200) return;
+    shownAt.current = now;
+    const all = [...jobs.current.values()];
+    const left = all.filter((j) => !j.done).length;
+    if (left === 0) {
+      jobs.current.clear();
+      abortRef.current = null;
+      meterRef.current = speedMeter();
+      setProgress(null);
+      return;
+    }
+    const sent = all.reduce((sum, j) => sum + j.sent, 0);
+    const total = all.reduce((sum, j) => sum + j.total, 0);
+    setProgress({ percent: transferPercent(sent, total), note: transferNote(sent, total, meterRef.current(sent, now)), count: left });
+  }, []);
 
   const cancelUpload = useCallback(() => {
     abortRef.current?.abort();
-    abortRef.current = null;
-    if (progressRef.current) clearInterval(progressRef.current);
-    progressRef.current = null;
-    setUploading(false);
-    setUploadProgress(0);
   }, []);
 
-  const startProgressSimulation = (fileSize: number) => {
-    const estimatedSeconds = Math.max(2, fileSize / (2 * 1024 * 1024));
-    progressRef.current = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 90) {
-          if (progressRef.current) clearInterval(progressRef.current);
-          return 90;
-        }
-        return prev + (85 / (estimatedSeconds * 4));
-      });
-    }, 250);
-  };
+  /**
+   * Uploads the files and returns each one's stored address (null where it failed), in the
+   * picked order. `onEach` fires in that same order as soon as a file and all before it are up.
+   */
+  const uploadFiles = async (files: File[], onEach?: (index: number, url: string) => void): Promise<(string | null)[]> => {
+    if (!user || !conversationId || files.length === 0) return files.map(() => null);
+    const controller = abortRef.current ?? (abortRef.current = new AbortController());
+    const failed: string[] = [];
+    let wasCancelled = false;
 
-  const uploadSmallFile = async (file: File, filePath: string) => {
-    const { error } = await supabase.storage
-      .from('chat-files')
-      .upload(filePath, file, { cacheControl: '3600', upsert: false });
-    if (error) throw error;
-  };
-
-  const uploadLargeFile = async (file: File, filePath: string) => {
-    // Use XMLHttpRequest for real progress tracking on large files
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    if (!token) throw new Error('Not authenticated');
-
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const url = `${supabaseUrl}/storage/v1/object/chat-files/${filePath}`;
-
-    return new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      
-      // Wire up abort
-      abortRef.current = { abort: () => xhr.abort() } as AbortController;
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          // Clear the simulated progress and use real progress
-          if (progressRef.current) {
-            clearInterval(progressRef.current);
-            progressRef.current = null;
-          }
-          setUploadProgress(Math.round((e.loaded / e.total) * 95));
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-        } else {
-          let msg = 'Upload failed';
-          try { msg = JSON.parse(xhr.responseText)?.message || msg; } catch {}
-          reject(new Error(msg));
-        }
-      };
-
-      xhr.onerror = () => reject(new Error('Network error during upload'));
-      xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
-
-      xhr.open('POST', url);
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.setRequestHeader('apikey', import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
-      xhr.setRequestHeader('x-upsert', 'false');
-      xhr.setRequestHeader('cache-control', '3600');
-      xhr.send(file);
+    const ids = files.map((file) => {
+      const id = ++sequence;
+      jobs.current.set(id, { sent: 0, total: file.size, done: false });
+      return id;
     });
-  };
+    publish(true);
 
-  const uploadFile = async (file: File): Promise<string | null> => {
-    if (!user || !conversationId) return null;
+    const results: Array<string | null | undefined> = files.map(() => undefined);
+    let announced = 0;
 
-    if (file.size > ABSOLUTE_MAX) {
-      toast.error('File too large', { description: 'Maximum file size is 5 GB.' });
-      return null;
-    }
-
-    setUploading(true);
-    setUploadProgress(0);
-
-    try {
-      const timestamp = Date.now();
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const filePath = `${conversationId}/${user.id}/${timestamp}-${safeName}`;
-
-      const isLarge = file.size > LARGE_FILE_THRESHOLD;
-
-      if (isLarge) {
-        // Start simulated progress, XHR will override with real progress
-        startProgressSimulation(file.size);
-        await uploadLargeFile(file, filePath);
-      } else {
-        startProgressSimulation(file.size);
-        await uploadSmallFile(file, filePath);
+    await runPool(files, PARALLEL_UPLOADS, async (file, i) => {
+      const job = jobs.current.get(ids[i])!;
+      let url: string | null = null;
+      try {
+        if (file.size > MAX_UPLOAD_BYTES) throw new Error('Files can be up to 5 GB each.');
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        // Layout the access rule relies on: <conversation>/<uploader>/<file>.
+        const path = `${conversationId}/${user.id}/${Date.now()}-${ids[i]}-${safeName}`;
+        await uploadToStorage({
+          bucket: BUCKET,
+          path,
+          file,
+          signal: controller.signal,
+          getToken: async () => {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session?.access_token) throw new Error('You are signed out. Sign in and try again.');
+            return data.session.access_token;
+          },
+          onProgress: (sent) => {
+            job.sent = sent;
+            publish();
+          },
+        });
+        url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+        job.sent = file.size;
+      } catch (error: any) {
+        if (error?.name === 'AbortError') wasCancelled = true;
+        else {
+          console.error('Error uploading file:', error);
+          failed.push(`${file.name}: ${error?.message || 'Upload failed'}`);
+        }
+        job.total = job.sent;
       }
-
-      if (progressRef.current) clearInterval(progressRef.current);
-      progressRef.current = null;
-
-      const { data: urlData } = supabase.storage
-        .from('chat-files')
-        .getPublicUrl(filePath);
-
-      setUploadProgress(100);
-      return urlData.publicUrl;
-    } catch (error: any) {
-      if (progressRef.current) clearInterval(progressRef.current);
-      progressRef.current = null;
-
-      if (error?.name === 'AbortError') {
-        toast.info('Upload cancelled');
-        return null;
+      job.done = true;
+      results[i] = url;
+      while (announced < files.length && results[announced] !== undefined) {
+        const ready = results[announced];
+        if (ready) onEach?.(announced, ready);
+        announced++;
       }
-      console.error('Error uploading file:', error);
-      toast.error('Upload failed', {
-        description: error.message || 'Could not upload file. Check your connection and try again.',
+      publish(true);
+    });
+
+    if (wasCancelled) toast.info('Upload cancelled');
+    if (failed.length > 0) {
+      toast.error(failed.length === 1 ? 'Upload failed' : `${failed.length} uploads failed`, {
+        description: failed.slice(0, 3).join('\n') + (failed.length > 3 ? `\n…and ${failed.length - 3} more` : ''),
       });
-      return null;
-    } finally {
-      abortRef.current = null;
-      setUploading(false);
-      setTimeout(() => setUploadProgress(0), 500);
     }
+    return results.map((r) => r ?? null);
   };
 
-  const uploadFiles = async (files: File[]): Promise<string[]> => {
-    const urls: string[] = [];
-    for (const file of files) {
-      const url = await uploadFile(file);
-      if (url) urls.push(url);
-    }
-    return urls;
-  };
+  const uploadFile = async (file: File): Promise<string | null> => (await uploadFiles([file]))[0];
 
   return {
-    uploading,
-    uploadProgress,
+    uploading: progress !== null,
+    progress,
     uploadFile,
     uploadFiles,
     cancelUpload,
-    maxFileSize: ABSOLUTE_MAX,
-    maxFileSizeLabel: '5 GB',
   };
 };
