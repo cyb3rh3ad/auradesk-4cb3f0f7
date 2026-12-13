@@ -5,20 +5,21 @@ import {
   useParticipants,
   useLocalParticipant,
   useTracks,
+  useConnectionState,
   isTrackReference,
   VideoTrack,
   RoomAudioRenderer,
   StartAudio,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { RoomEvent, Track, DisconnectReason, VideoPresets, type RoomOptions } from 'livekit-client';
+import { RoomEvent, Track, DisconnectReason, VideoPresets, ScreenSharePresets, ConnectionState, type RoomOptions } from 'livekit-client';
 import { takeCallToken } from '@/lib/callConnection';
 import { callGrid, CALL_TILE_GAP } from '@/lib/callGrid';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCallPeople } from '@/hooks/useCallPeople';
 import { callPerson, callInitials } from '@/lib/callPeople';
-import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff, MonitorUp, MonitorOff, Maximize2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -33,6 +34,8 @@ export interface LiveKitCallRoomProps {
   initialAudio?: boolean;
   isHost?: boolean;
   pipMode?: PiPMode;
+  /** Help sessions: 'share' asks this person for their screen straight away, 'view' waits for the other's. */
+  screenRole?: 'share' | 'view';
 }
 
 const MAX_TOKEN_RETRIES = 3;
@@ -71,6 +74,7 @@ export function LiveKitCallRoom({
   initialAudio = true,
   isHost = false,
   pipMode = 'full',
+  screenRole,
 }: LiveKitCallRoomProps) {
   const [token, setToken] = useState<string | null>(null);
   const [livekitUrl, setLivekitUrl] = useState<string | null>(null);
@@ -274,6 +278,7 @@ export function LiveKitCallRoom({
         pipMode={pipMode}
         initialVideo={initialVideo}
         deviceProblem={deviceProblem}
+        screenRole={screenRole}
       />
       <RoomAudioRenderer />
     </LiveKitRoom>
@@ -286,17 +291,24 @@ function CallUI({
   pipMode,
   initialVideo,
   deviceProblem,
+  screenRole,
 }: {
   onDisconnect: () => void;
   pipMode: PiPMode;
   initialVideo: boolean;
   deviceProblem: string | null;
+  screenRole?: 'share' | 'view';
 }) {
   const room = useRoomContext();
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
   const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
+  const screenTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
+  const connection = useConnectionState();
   const people = useCallPeople(participants.map((p) => p.identity));
+  const [shareProblem, setShareProblem] = useState<string | null>(null);
+  const screenViewRef = useRef<HTMLDivElement>(null);
+  const askedForScreenRef = useRef(false);
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(!initialVideo);
@@ -364,6 +376,46 @@ function CallUI({
     }
   };
 
+  // Phones and tablets cannot share their screen from a browser.
+  const canShareScreen = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
+  const isSharingScreen = !!localParticipant?.isScreenShareEnabled;
+
+  const setScreenSharing = useCallback(
+    async (on: boolean) => {
+      setShareProblem(null);
+      try {
+        await localParticipant.setScreenShareEnabled(
+          on,
+          { audio: false, resolution: ScreenSharePresets.h1080fps15.resolution, contentHint: 'detail' },
+          { simulcast: false },
+        );
+      } catch (err: any) {
+        // Closing the browser's screen picker is not a fault; the button stays for another try.
+        if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') {
+          console.error('[Call] Screen sharing failed:', err);
+          setShareProblem("Your screen couldn't be shared. Try again.");
+        }
+      }
+    },
+    [localParticipant],
+  );
+
+  // In a help session, the person who asked is offered the screen picker the moment they connect.
+  useEffect(() => {
+    if (screenRole !== 'share' || !canShareScreen || askedForScreenRef.current) return;
+    if (connection !== ConnectionState.Connected) return;
+    askedForScreenRef.current = true;
+    setScreenSharing(true);
+  }, [screenRole, canShareScreen, connection, setScreenSharing]);
+
+  // Someone else's screen fills the window; your own is not shown back to you.
+  const sharedScreen = screenTracks.find(
+    (t) => isTrackReference(t) && !t.participant.isLocal && !t.publication.isMuted && t.publication.isSubscribed,
+  );
+  const sharerName = sharedScreen
+    ? callPerson(people[sharedScreen.participant.identity], sharedScreen.participant.name).name
+    : '';
+
   const handleEndCall = () => {
     try {
       room.disconnect();
@@ -427,8 +479,56 @@ function CallUI({
         </div>
       )}
 
+      {screenRole === 'share' && !isCompact && (
+        <div className="relative z-20 mx-3 mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-card/80 px-3 py-2 text-center" data-testid="share-prompt">
+          {!canShareScreen ? (
+            <span className="text-xs text-muted-foreground">
+              This device can't share its screen. You can talk, or turn on your camera to show the problem.
+            </span>
+          ) : isSharingScreen ? (
+            <>
+              <span className="text-xs font-medium text-foreground">Your helper can see your screen.</span>
+              <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setScreenSharing(false)}>
+                <MonitorOff className="h-3.5 w-3.5" /> Stop sharing
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="text-xs text-muted-foreground">Share your screen so your helper can see the problem.</span>
+              <Button size="sm" className="h-8 gap-1.5" onClick={() => setScreenSharing(true)}>
+                <MonitorUp className="h-3.5 w-3.5" /> Share my screen
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {shareProblem && (
+        <div className="relative z-20 px-4 pb-1 text-center text-xs font-medium text-destructive">{shareProblem}</div>
+      )}
+
       <div className="flex-1 min-h-0 relative z-10">
-        <div ref={stageRef} className="absolute inset-3 flex items-center justify-center">
+        {sharedScreen && isTrackReference(sharedScreen) && (
+          <div ref={screenViewRef} data-testid="shared-screen" className="absolute inset-2 overflow-hidden rounded-xl bg-black">
+            <VideoTrack trackRef={sharedScreen} className="h-full w-full object-contain" />
+            <div className="absolute left-2 bottom-2 max-w-[calc(100%-4rem)] truncate rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">
+              {sharerName}'s screen
+            </div>
+            <Button
+              size="icon"
+              variant="secondary"
+              aria-label="Show screen full size"
+              className="absolute right-2 bottom-2 h-9 w-9 rounded-full bg-black/60 text-white hover:bg-black/80"
+              onClick={() => {
+                if (document.fullscreenElement) document.exitFullscreen?.();
+                else screenViewRef.current?.requestFullscreen?.().catch(() => {});
+              }}
+            >
+              <Maximize2 className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+        <div ref={stageRef} className={cn("absolute inset-3 flex items-center justify-center", sharedScreen && "invisible")}>
           <div
             className="flex flex-wrap justify-center content-center"
             style={{ gap: CALL_TILE_GAP, width: grid.cols * grid.size + CALL_TILE_GAP * (grid.cols - 1) }}
@@ -505,6 +605,13 @@ function CallUI({
         </div>
       </div>
 
+      {screenRole === 'view' && remoteParticipants.length > 0 && !sharedScreen && (
+        <div className="relative z-10 shrink-0 flex items-center justify-center gap-2 pt-1 text-xs text-muted-foreground">
+          <Loader2 className="w-3 h-3 animate-spin" />
+          Connected. Waiting for them to share their screen...
+        </div>
+      )}
+
       {remoteParticipants.length === 0 && (
         <div className="relative z-10 shrink-0 flex items-center justify-center gap-2 pt-1 text-xs text-muted-foreground">
           <Loader2 className="w-3 h-3 animate-spin" />
@@ -540,6 +647,22 @@ function CallUI({
         >
           {isCameraOff ? <VideoOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} /> : <Video className={isCompact ? "w-4 h-4" : "w-5 h-5"} />}
         </Button>
+
+        {canShareScreen && (
+          <Button
+            onClick={() => setScreenSharing(!isSharingScreen)}
+            variant="outline"
+            size="icon"
+            aria-label={isSharingScreen ? 'Stop sharing screen' : 'Share screen'}
+            className={cn(
+              "rounded-full transition-all",
+              isCompact ? "h-10 w-10" : "h-14 w-14",
+              isSharingScreen ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90" : "bg-card/80 text-foreground border-border/30 hover:bg-card",
+            )}
+          >
+            {isSharingScreen ? <MonitorOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} /> : <MonitorUp className={isCompact ? "w-4 h-4" : "w-5 h-5"} />}
+          </Button>
+        )}
 
         <Button
           onClick={handleEndCall}

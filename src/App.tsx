@@ -234,7 +234,6 @@ const App = () => {
             <AuthProvider>
               <ThemeInit />
               <OwnerInitializer />
-              <HelpNotification />
               <PasswordRecoveryRedirect />
               <Routes>
                 <Route path="/" element={<RootRoute />} />
@@ -254,6 +253,7 @@ const App = () => {
                       <PresenceProvider>
                         <CallProvider>
                           <GlobalCallOverlay />
+                          <HelpNotification />
                           <CommandPalette />
                           <AppLayout>
                             <Suspense fallback={<RouteLoader />}>

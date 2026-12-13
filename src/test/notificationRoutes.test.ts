@@ -23,6 +23,13 @@ describe('where a tapped notification goes', () => {
     );
   });
 
+  it('opens Home for a help session, joining it on Answer', () => {
+    expect(notificationPath({ type: 'call', conversationId: 'help:abc' })).toBe('/dashboard');
+    expect(notificationPath({ type: 'call', conversationId: 'help:abc' }, 'accept')).toBe(
+      `/dashboard?${ANSWER_PARAM}=help%3Aabc`,
+    );
+  });
+
   it('opens meetings, teams and Home for the rest', () => {
     expect(notificationPath({ type: 'meeting', meetingId: 'm1' })).toBe('/meetings?room=m1');
     expect(notificationPath({ type: 'team' })).toBe('/teams');

@@ -41,6 +41,17 @@ export const shouldEndForEveryone = (isGroup: boolean) => !isGroup;
 /** Team calls ring through the same signals, keyed by team instead of conversation. */
 export const teamCallKey = (teamId: string) => `team:${teamId}`;
 
+/** A help session rings through the same signals, keyed by the help request. */
+const HELP_PREFIX = 'help:';
+export const helpCallKey = (requestId: string) => `${HELP_PREFIX}${requestId}`;
+/** The help request a call belongs to, or null for an ordinary call. */
+export const helpRequestId = (callKey: string | null | undefined) =>
+  callKey?.startsWith(HELP_PREFIX) ? callKey.slice(HELP_PREFIX.length) : null;
+export const helpRoomName = (requestId: string) => `help-${requestId}`;
+/** In a help session the person who asked shows their screen and the helper watches it. */
+export const helpScreenRole = (call: { conversationId: string; isCaller: boolean }): 'share' | 'view' | undefined =>
+  helpRequestId(call.conversationId) ? (call.isCaller ? 'view' : 'share') : undefined;
+
 /** The media room a call uses: its own room when given, otherwise the conversation's. */
 export const callRoomName = (call: { conversationId: string; roomName?: string }) =>
   call.roomName ?? `call-${call.conversationId}`;

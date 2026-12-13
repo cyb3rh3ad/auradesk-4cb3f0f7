@@ -11,6 +11,7 @@ export interface HybridCallRoomProps {
   initialAudio?: boolean;
   isHost?: boolean;
   pipMode?: PiPMode;
+  screenRole?: 'share' | 'view';
 }
 
 /**
@@ -26,6 +27,7 @@ export function HybridCallRoom({
   initialAudio = true,
   isHost = false,
   pipMode = 'full',
+  screenRole,
 }: HybridCallRoomProps) {
   return (
     <LiveKitCallRoom
@@ -37,6 +39,7 @@ export function HybridCallRoom({
       initialAudio={initialAudio}
       isHost={isHost}
       pipMode={pipMode}
+      screenRole={screenRole}
     />
   );
 }

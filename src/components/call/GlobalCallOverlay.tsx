@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useCall } from '@/contexts/CallContext';
-import { callRoomName } from '@/lib/callSignals';
+import { callRoomName, helpScreenRole } from '@/lib/callSignals';
 import { ResizableCallWindow } from './ResizableCallWindow';
 import { HybridCallRoom } from './HybridCallRoom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -64,6 +64,7 @@ export const GlobalCallOverlay = () => {
 
   const participantName = callParticipantName(user.email);
   const roomName = callRoomName(activeCall);
+  const screenRole = helpScreenRole(activeCall);
 
   return (
     <ResizableCallWindow
@@ -73,8 +74,8 @@ export const GlobalCallOverlay = () => {
       minHeight={200}
       maxWidth={1400}
       maxHeight={900}
-      defaultWidth={640}
-      defaultHeight={480}
+      defaultWidth={screenRole === 'view' ? 1100 : 640}
+      defaultHeight={screenRole === 'view' ? 720 : 480}
       roomName={roomName}
       participantName={participantName}
       isVideo={activeCall.isVideo}
@@ -87,6 +88,7 @@ export const GlobalCallOverlay = () => {
         initialVideo={activeCall.isVideo}
         initialAudio={true}
         isHost={activeCall.isCaller}
+        screenRole={screenRole}
       />
     </ResizableCallWindow>
   );

@@ -16,6 +16,9 @@ import {
   shouldEndForEveryone,
   teamCallKey,
   callRoomName,
+  helpCallKey,
+  helpRequestId,
+  helpRoomName,
 } from '@/lib/callSignals';
 import { ANSWER_PARAM } from '@/lib/notificationRoutes';
 import { prefetchCallToken, callParticipantName } from '@/lib/callConnection';
@@ -47,6 +50,8 @@ interface ActiveCall {
 interface CallContextType {
   startCall: (conversationId: string, conversationName: string, isVideo: boolean) => Promise<void>;
   startTeamCall: (teamId: string, teamName: string, isVideo: boolean) => Promise<void>;
+  /** The helper connects to the person who asked: voice plus that person's screen. */
+  startHelpCall: (requestId: string, requesterId: string, title: string) => Promise<void>;
   /** Call when a chat call is about to be started (pointing at the call button), so it connects faster. */
   prepareCall: (conversationId: string) => void;
   endCurrentCall: () => void;
@@ -81,6 +86,18 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   const sendChannelsRef = useRef<Map<string, Channel>>(new Map());
 
   const setActiveCall = useCallback((call: ActiveCall | null) => {
+    // When a help session ends, however it ends, its request is closed.
+    const helpId = call ? null : helpRequestId(activeCallRef.current?.conversationId);
+    if (helpId) {
+      supabase
+        .from('help_requests')
+        .update({ status: 'resolved', resolved_at: new Date().toISOString() })
+        .eq('id', helpId)
+        .eq('status', 'accepted')
+        .then(({ error }) => {
+          if (error) console.error('[Help] Could not close the help request:', error);
+        });
+    }
     activeCallRef.current = call;
     setActiveCallState(call);
   }, []);
@@ -371,6 +388,15 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     [beginCall],
   );
 
+  const startHelpCall = useCallback(
+    (requestId: string, requesterId: string, title: string) =>
+      beginCall(helpCallKey(requestId), `Help: ${title}`, false, helpRoomName(requestId), async () => ({
+        memberIds: [user?.id, requesterId].filter(Boolean) as string[],
+        isGroup: false,
+      })),
+    [beginCall, user?.id],
+  );
+
   const prepareCall = useCallback(
     (conversationId: string) => {
       if (user && !activeCallRef.current) prefetchCallToken(callRoomName({ conversationId }), callParticipantName(user.email));
@@ -405,7 +431,7 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     setActiveCall({
       conversationId: call.conversationId,
       // In a one-to-one call, the caller's name is the title on the receiving side.
-      conversationName: call.isGroup ? call.conversationName : call.callerName,
+      conversationName: call.isGroup || helpRequestId(call.conversationId) ? call.conversationName : call.callerName,
       isVideo: call.isVideo,
       isCaller: false,
       isGroup: call.isGroup,
@@ -457,14 +483,15 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
   }, [user, sendSignal, setIncomingCall]);
 
   return (
-    <CallContext.Provider value={{ startCall, startTeamCall, prepareCall, endCurrentCall, activeCall }}>
+    <CallContext.Provider value={{ startCall, startTeamCall, startHelpCall, prepareCall, endCurrentCall, activeCall }}>
       {children}
 
       <IncomingCallDialog
         open={!!incomingCall && !activeCall}
-        callerName={incomingCall ? (incomingCall.roomName ? `${incomingCall.callerName} · ${incomingCall.conversationName}` : incomingCall.callerName) : ''}
+        callerName={incomingCall ? (incomingCall.roomName && !helpRequestId(incomingCall.conversationId) ? `${incomingCall.callerName} · ${incomingCall.conversationName}` : incomingCall.callerName) : ''}
         callerAvatar={incomingCall?.callerAvatar}
         isVideo={incomingCall?.isVideo || false}
+        note={helpRequestId(incomingCall?.conversationId) ? 'Ready to help — answer to talk and share your screen' : undefined}
         onAccept={handleAcceptCall}
         onDecline={handleDeclineCall}
       />

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Phone, PhoneOff, Video, Volume2 } from 'lucide-react';
+import { Phone, PhoneOff, Video, Volume2, MonitorUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { callRingtone, vibratePhone, stopVibration } from '@/utils/callRingtone';
 import { Capacitor } from '@capacitor/core';
@@ -10,6 +10,8 @@ interface IncomingCallDialogProps {
   callerName: string;
   callerAvatar?: string | null;
   isVideo: boolean;
+  /** Replaces the "Incoming call" line, for example on a help session. */
+  note?: string;
   onAccept: () => void;
   onDecline: () => void;
 }
@@ -19,6 +21,7 @@ export const IncomingCallDialog = ({
   callerName, 
   callerAvatar, 
   isVideo, 
+  note,
   onAccept, 
   onDecline 
 }: IncomingCallDialogProps) => {
@@ -178,7 +181,9 @@ export const IncomingCallDialog = ({
                       animate={{ opacity: [0.6, 1, 0.6] }}
                       transition={{ duration: 2, repeat: Infinity }}
                     >
-                      {isVideo ? (
+                      {note ? (
+                        <><MonitorUp className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{note}</span></>
+                      ) : isVideo ? (
                         <><Video className="w-3.5 h-3.5" /> Incoming video call</>
                       ) : (
                         <><Phone className="w-3.5 h-3.5" /> Incoming voice call</>

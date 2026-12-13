@@ -53,7 +53,7 @@ export const HelpRequestDialog = ({ open, onOpenChange }: HelpRequestDialogProps
       
       const { error } = await supabase.from('help_requests').insert({
         requester_id: user.id,
-        team_id: selectedTeam || null,
+        team_id: selectedTeam && selectedTeam !== 'none' ? selectedTeam : null,
         title: title.trim(),
         description: description.trim(),
         status: 'pending',
@@ -63,7 +63,7 @@ export const HelpRequestDialog = ({ open, onOpenChange }: HelpRequestDialogProps
 
       toast({
         title: 'Help Request Sent',
-        description: 'Your team members have been notified',
+        description: 'When someone accepts, they will call you here. Answer to talk and share your screen.',
       });
 
       setTitle('');
@@ -88,7 +88,7 @@ export const HelpRequestDialog = ({ open, onOpenChange }: HelpRequestDialogProps
         <DialogHeader>
           <DialogTitle>Request Help</DialogTitle>
           <DialogDescription>
-            Describe your problem and your team members will be notified
+            Describe your problem. The first person to accept is connected to you by voice and can see your screen once you share it.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
@@ -99,7 +99,7 @@ export const HelpRequestDialog = ({ open, onOpenChange }: HelpRequestDialogProps
                 <SelectValue placeholder="Select a team" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">No specific team</SelectItem>
+                <SelectItem value="none">No specific team (friends and teammates)</SelectItem>
                 {teams.map((team) => (
                   <SelectItem key={team.id} value={team.id}>
                     {team.name}

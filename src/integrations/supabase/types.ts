@@ -1485,6 +1485,14 @@ export type Database = {
         Args: { _request_id: string }
         Returns: undefined
       }
+      accept_help_request: {
+        Args: { _request: string }
+        Returns: {
+          id: string
+          requester_id: string
+          title: string
+        }[]
+      }
       accept_team_invite: { Args: { _code: string }; Returns: string }
       can_read_chat_file: { Args: { _name: string }; Returns: boolean }
       can_see_user: { Args: { _other: string }; Returns: boolean }

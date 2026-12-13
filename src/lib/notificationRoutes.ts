@@ -12,6 +12,7 @@ export const OPEN_MESSAGE = 'notification-open';
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 const TEAM_PREFIX = 'team:';
+const HELP_PREFIX = 'help:';
 
 /** The in-app path (hash route) for a notification; `action` is the button tapped, if any. */
 export function notificationPath(data: NotificationData, action?: string | null): string {
@@ -20,6 +21,10 @@ export function notificationPath(data: NotificationData, action?: string | null)
 
   if ((type === 'call' || type === 'message') && conversation) {
     // Team calls ring under `team:<id>` and belong on the team's page.
+    // A help session has no chat of its own; it opens over Home.
+    if (conversation.startsWith(HELP_PREFIX)) {
+      return action === 'accept' ? `/dashboard?${ANSWER_PARAM}=${encodeURIComponent(conversation)}` : '/dashboard';
+    }
     const base = conversation.startsWith(TEAM_PREFIX)
       ? `/teams?team=${encodeURIComponent(conversation.slice(TEAM_PREFIX.length))}`
       : `/chat?conversation=${encodeURIComponent(conversation)}`;

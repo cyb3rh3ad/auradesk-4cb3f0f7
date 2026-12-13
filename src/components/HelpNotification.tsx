@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useCall } from '@/contexts/CallContext';
 import { useDismissedHelpRequests } from '@/hooks/useDismissedHelpRequests';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,8 @@ interface HelpRequest {
 export const HelpNotification = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { startHelpCall, activeCall } = useCall();
+  const [connecting, setConnecting] = useState<string | null>(null);
   const [requests, setRequests] = useState<HelpRequest[]>([]);
   const { dismissRequest, isDismissed, filterDismissed, isLoaded } = useDismissedHelpRequests(user?.id);
 
@@ -123,37 +126,36 @@ export const HelpNotification = () => {
     };
   }, [user, isDismissed, isLoaded]);
 
-  const handleAccept = async (requestId: string) => {
-    if (!user) return;
+  const handleAccept = async (request: HelpRequest) => {
+    if (!user || connecting) return;
+    if (activeCall) {
+      toast({ title: 'Finish your current call first', description: 'You can help once that call has ended.' });
+      return;
+    }
 
+    setConnecting(request.id);
     try {
-      // Generate a random connection code
-      const connectionCode = Math.random().toString(36).substring(2, 10).toUpperCase();
-
-      const { error } = await supabase
-        .from('help_requests')
-        .update({
-          status: 'accepted',
-          helper_id: user.id,
-          connection_code: connectionCode,
-        })
-        .eq('id', requestId);
-
+      // Only the first person to accept becomes the helper.
+      const { data, error } = await supabase.rpc('accept_help_request', { _request: request.id });
       if (error) throw error;
 
-      toast({
-        title: 'Help Request Accepted',
-        description: `Connection code: ${connectionCode}`,
-      });
-
-      setRequests((prev) => prev.filter((r) => r.id !== requestId));
+      setRequests((prev) => prev.filter((r) => r.id !== request.id));
+      const accepted = data?.[0];
+      if (!accepted) {
+        toast({ title: 'Someone is already helping', description: 'This request was taken or cancelled a moment ago.' });
+        return;
+      }
+      // Connect straight away: voice now, their screen as soon as they share it.
+      await startHelpCall(accepted.id, accepted.requester_id, accepted.title);
     } catch (error) {
       console.error('Error accepting help request:', error);
       toast({
-        title: 'Error',
-        description: 'Failed to accept help request',
+        title: 'Could not connect',
+        description: 'The help request could not be accepted. Please try again.',
         variant: 'destructive',
       });
+    } finally {
+      setConnecting(null);
     }
   };
 
@@ -205,9 +207,10 @@ export const HelpNotification = () => {
                 <Button
                   size="sm"
                   className="flex-1"
-                  onClick={() => handleAccept(request.id)}
+                  disabled={connecting === request.id}
+                  onClick={() => handleAccept(request)}
                 >
-                  Connect & Help
+                  {connecting === request.id ? 'Connecting…' : 'Connect & Help'}
                 </Button>
                 <Button
                   size="sm"

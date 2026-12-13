@@ -132,7 +132,7 @@ serve(async (req) => {
     // Only people who belong to a conversation, team or meeting may join its call.
     // These lookups run as the caller, so the database's own access rules decide.
     const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-    const match = String(roomName).match(new RegExp(`^(call|team-call|voice|meeting)-(${UUID})$`, 'i'));
+    const match = String(roomName).match(new RegExp(`^(call|team-call|voice|meeting|help)-(${UUID})$`, 'i'));
     let allowed = false;
     if (match) {
       const [, kind, id] = match;
@@ -151,6 +151,12 @@ serve(async (req) => {
             .eq('team_id', channel.team_id).eq('user_id', userId).limit(1);
           allowed = !!data?.length;
         }
+      } else if (kind === 'help') {
+        // Only the person who asked and the person who accepted, once it has been accepted.
+        const { data } = await supabase.from('help_requests').select('id')
+          .eq('id', id).eq('status', 'accepted')
+          .or(`requester_id.eq.${userId},helper_id.eq.${userId}`).limit(1);
+        allowed = !!data?.length;
       } else {
         const { data } = await supabase.from('meetings').select('id').eq('id', id).limit(1);
         allowed = !!data?.length;

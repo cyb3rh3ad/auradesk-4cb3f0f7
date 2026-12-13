@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, protocol, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, protocol, dialog, ipcMain, session, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const url = require('url');
@@ -263,7 +263,24 @@ ipcMain.handle('get-call-data', () => {
   return currentCallData;
 });
 
-app.whenReady().then(createWindow);
+// Screen sharing in calls: the desktop app has no built-in screen picker, so share the main screen.
+function allowScreenSharing() {
+  try {
+    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      desktopCapturer
+        .getSources({ types: ['screen'] })
+        .then((sources) => (sources.length ? callback({ video: sources[0] }) : callback({})))
+        .catch(() => callback({}));
+    }, { useSystemPicker: true });
+  } catch (error) {
+    console.error('Screen sharing is not available:', error);
+  }
+}
+
+app.whenReady().then(() => {
+  allowScreenSharing();
+  createWindow();
+});
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
