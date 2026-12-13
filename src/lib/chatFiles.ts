@@ -20,3 +20,11 @@ export async function resolveChatFileUrl(url: string): Promise<string | null> {
   cache.set(path, { url: data.signedUrl, expires: Date.now() + (LINK_SECONDS - 300) * 1000 });
   return data.signedUrl;
 }
+
+/** A link that saves a chat file to the device under its real name, instead of opening it. */
+export async function chatFileDownloadUrl(url: string, name: string): Promise<string | null> {
+  const path = chatFilePath(url);
+  if (!path) return url;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 300, { download: name });
+  return error || !data?.signedUrl ? null : data.signedUrl;
+}

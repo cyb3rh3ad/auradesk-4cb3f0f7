@@ -43,6 +43,8 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [x] Chat and Files uploads send the original file untouched over the fastest route, several files at once, with speed and time left; a dropped connection on a big file continues instead of restarting; videos play inside the chat. Checked with a photo, a video and a 40 MB file with the connection cut on purpose (150 MB files timed separately).
 - [ ] Downloading a file over 100 MB and uploading one of several GB — not tried here (largest test file was 150 MB).
 - [x] Massive files travel as packed parts and are rejoined on download (chat and Files); no size limit for one file. Checked with a 300 MB file: stored as 106 MB, fetched back identical both ways, deleted cleanly.
+- [x] Every file in a chat has a download button that saves the original to the device under its real name; the file stays in the chat. Checked with a photo, a video and a document (č/š/ž name) in the browser.
+- [ ] Download buttons inside the installed Android/iPhone apps — not tried; only the browser was.
 - [ ] A real file over 5 GB, and fetching a parts file on a phone (phones collect the whole file in memory before saving) — not tried here.
 - [ ] A brand-new account sees the Welcome window and the notifications window stacked on top of each other — noticed during checks, not asked for.
 

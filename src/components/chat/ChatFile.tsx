@@ -1,15 +1,53 @@
 import { useRef, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { Download, Loader2, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { chatFilePath } from '@/lib/chatFilePath';
+import { chatFileDownloadUrl } from '@/lib/chatFiles';
 import { downloadParts } from '@/lib/fileParts';
 import { speedMeter, transferNote, transferPercent } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { useChatFileUrl } from '@/hooks/useChatFileUrl';
 
+/** Saves one chat file to this device; the file itself stays in the chat. */
+export const ChatDownloadButton = ({ url, name }: { url: string; name: string }) => {
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const link = await chatFileDownloadUrl(url, name);
+      if (!link) throw new Error('No link');
+      const a = document.createElement('a');
+      a.href = link;
+      a.download = name;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (error) {
+      console.error('Error downloading chat file:', error);
+      toast.error('Could not download the file', { description: 'Please try again.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={save}
+      aria-label={`Download ${name}`}
+      title="Download to this device"
+      className="shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-full opacity-80 hover:opacity-100 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current transition"
+    >
+      {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+    </button>
+  );
+};
+
 export const ChatImage = ({ url, name }: { url: string; name: string }) => {
   const link = useChatFileUrl(url);
   return (
+    <div className="max-w-[240px] md:max-w-[320px]">
     <a href={link ?? undefined} target="_blank" rel="noopener noreferrer" className="block">
       {link ? (
         <img
@@ -21,28 +59,35 @@ export const ChatImage = ({ url, name }: { url: string; name: string }) => {
       ) : (
         <div className="w-[240px] h-[160px] rounded-lg bg-muted/40 animate-pulse" />
       )}
-      <p className="text-[11px] mt-1 opacity-70 truncate">{name}</p>
     </a>
+      <div className="flex items-center gap-1 mt-0.5">
+        <p className="text-[11px] opacity-70 truncate min-w-0 flex-1">{name}</p>
+        <ChatDownloadButton url={url} name={name} />
+      </div>
+    </div>
   );
 };
 
 export const ChatFileLink = ({ url, name, isOwn, icon: Icon }: { url: string; name: string; isOwn: boolean; icon: LucideIcon }) => {
   const link = useChatFileUrl(url);
   return (
-    <a
-      href={link ?? undefined}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-disabled={!link}
-      className={cn(
-        'flex items-center gap-2 p-2 rounded-lg transition-colors',
-        isOwn ? 'hover:bg-white/10' : 'hover:bg-muted/50',
-        !link && 'opacity-60 pointer-events-none',
-      )}
-    >
-      <Icon className="w-5 h-5 shrink-0" />
-      <span className="text-sm truncate underline underline-offset-2">{name}</span>
-    </a>
+    <div className="flex items-center gap-1 max-w-[260px] md:max-w-[340px]">
+      <a
+        href={link ?? undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-disabled={!link}
+        className={cn(
+          'flex items-center gap-2 p-2 rounded-lg transition-colors min-w-0 flex-1',
+          isOwn ? 'hover:bg-white/10' : 'hover:bg-muted/50',
+          !link && 'opacity-60 pointer-events-none',
+        )}
+      >
+        <Icon className="w-5 h-5 shrink-0" />
+        <span className="text-sm truncate underline underline-offset-2">{name}</span>
+      </a>
+      <ChatDownloadButton url={url} name={name} />
+    </div>
   );
 };
 
@@ -63,14 +108,10 @@ export const ChatVideo = ({ url, name }: { url: string; name: string }) => {
       ) : (
         <div className="w-[240px] h-[160px] rounded-lg bg-muted/40 animate-pulse" />
       )}
-      <a
-        href={link ?? undefined}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="block text-[11px] mt-1 opacity-70 truncate underline underline-offset-2"
-      >
-        {name}
-      </a>
+      <div className="flex items-center gap-1 mt-0.5 w-[240px] md:w-[320px]">
+        <p className="text-[11px] opacity-70 truncate min-w-0 flex-1">{name}</p>
+        <ChatDownloadButton url={url} name={name} />
+      </div>
     </div>
   );
 };

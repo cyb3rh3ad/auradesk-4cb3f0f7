@@ -38,7 +38,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 interface MessageAreaProps {
   messages: Message[];
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string) => void | Promise<void>;
   onEditMessage?: (messageId: string, newContent: string) => void;
   onDeleteMessage?: (messageId: string) => void;
   conversationName: string;
@@ -117,6 +117,11 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
   const prevScrollHeightRef = useRef(0);
   const { typingUsers, sendTypingEvent, stopTyping } = useTypingIndicator(conversationId);
   const { uploading, progress: uploadProgress, uploadFile, uploadFiles, cancelUpload } = useChatFileUpload(conversationId);
+  // Messages sent in a burst (a text plus several files) reach the chat in the order they were sent.
+  const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const sendInOrder = (content: string) => {
+    sendQueue.current = sendQueue.current.then(() => onSendMessage(content)).catch(() => {});
+  };
   const { generateReply, isGenerating } = useAIAutoReply();
   const isKeyboardOpen = useKeyboardVisibility();
 
@@ -259,14 +264,14 @@ export const MessageArea = ({ messages, onSendMessage, onEditMessage, onDeleteMe
       const messageText = replyTo
         ? `> ${replyTo.senderName}: ${replyTo.content.slice(0, 80)}${replyTo.content.length > 80 ? '…' : ''}\n\n${input}`
         : input;
-      onSendMessage(messageText);
+      sendInOrder(messageText);
       setInput('');
       setReplyTo(null);
     }
 
     // The text goes out at once; files follow as each finishes, in the order they were picked.
     if (files.length > 0) {
-      await uploadFiles(files, (i, url) => onSendMessage(`[file:${files[i].name}](${url})`));
+      await uploadFiles(files, (i, url) => sendInOrder(`[file:${files[i].name}](${url})`));
     }
   };
 
