@@ -471,7 +471,8 @@ const Meetings = () => {
 
       {/* Meeting Room Dialog */}
       <Dialog open={meetingRoomOpen} onOpenChange={setMeetingRoomOpen}>
-        <DialogContent className="max-w-6xl h-[90vh] p-0">
+        {/* On phones the sheet wraps its content in a padded box; the call needs that box to fill the sheet. */}
+        <DialogContent className="max-w-6xl h-[90vh] p-0 max-md:overflow-hidden max-md:[&>div:nth-child(2)]:flex-1 max-md:[&>div:nth-child(2)]:min-h-0 max-md:[&>div:nth-child(2)]:p-0">
           <MeetingRoom 
             meetingId={selectedMeetingId}
             meetingTitle={selectedMeetingTitle}
