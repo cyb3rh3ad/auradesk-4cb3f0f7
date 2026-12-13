@@ -14,7 +14,7 @@
 - Every call (chat, team, voice channel, meeting) renders `HybridCallRoom` → `LiveKitCallRoom`; never add another media stack. Why: the old peer-to-peer and Daily paths were the source of failed calls.
 - Ringing uses one realtime channel per person (`callUserTopic`) with signals sent by `httpSend`; rules and timings live in `src/lib/callSignals.ts`. Why: per-conversation channels missed new conversations and device-clock checks dropped invitations.
 - The call room must stay mounted while a call is active (hide it, don't unmount), and only a hang-up ends a call; a dropped connection rejoins. Why: unmounting disconnects and used to end the call for both people.
-- `livekit-token` only issues tokens for room names `call-|team-call-|voice-|meeting-<uuid>` after checking membership as the caller. Why: otherwise anyone signed in could join any call.
+- `livekit-token` only issues tokens for room names `call-|team-call-|voice-|meeting-|help-<uuid>` after checking membership as the caller (help: requester or helper of an accepted request). Why: otherwise anyone signed in could join any call.
 - Call rooms get tokens via `takeCallToken` (prefetched on ring or hover); tiles: size `callGrid`, people `useCallPeople`. Why: fast joins.
 - Tests: `bunx vitest run`; vitest stays on v3 (v4+ needs a newer Vite).
 

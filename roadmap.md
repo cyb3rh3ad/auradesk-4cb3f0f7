@@ -42,6 +42,11 @@ indexes and access rules, dead call systems, package updates, duplicate signup t
 - [x] Uploads accept any file name (č/š/ž, #, emoji), show progress, can be cancelled; real names shown and kept on download; open, delete and the storage counter checked.
 - [ ] Downloading a file over 100 MB and uploading one of several GB — not tried here (largest test file was 60 MB).
 
+## Help requests
+- [x] "Connect & Help" starts a voice session with the person who asked and shows their screen once they share it; any call can now share a screen. Checked between two accounts in the preview.
+- [ ] Controlling the other person's mouse and keyboard (AnyDesk-style) — a browser app cannot do this; it would need a separate desktop program.
+- [ ] Screen sharing inside the Windows app (it shares the main screen without asking which one) — needs a desktop build to try.
+
 ## Open
 - [ ] Desktop app `webSecurity: false` — waits on a desktop build to test with a call; not changed.
 - [ ] Extra lockfiles (`package-lock.json`, `bun.lockb`) — platform-owned files, left in place; GitHub builds use npm.
