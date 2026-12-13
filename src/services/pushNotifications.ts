@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { PushNotifications, Token, PushNotificationSchema, ActionPerformed } from '@capacitor/push-notifications';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
+import { openNotification } from '@/lib/notificationOpen';
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -118,20 +119,8 @@ class PushNotificationService {
   }
 
   private handleNotificationAction(action: ActionPerformed): void {
-    const data = action.notification.data;
-    
-    if (data?.type === 'call' && data?.conversationId) {
-      // For calls, navigate to the chat and the realtime system picks up
-      window.location.href = `/chat?conversation=${data.conversationId}&incoming_call=true`;
-    } else if (data?.type === 'message' && data?.conversationId) {
-      window.location.href = `/chat?conversation=${data.conversationId}`;
-    } else if (data?.type === 'meeting' && data?.meetingId) {
-      window.location.href = `/meetings?room=${data.meetingId}`;
-    } else if (data?.type === 'team') {
-      window.location.href = `/teams`;
-    } else if (data?.type === 'help_request') {
-      window.location.href = `/dashboard`;
-    }
+    // Same destinations as browser notifications.
+    openNotification(action.notification.data);
   }
 
   async removeToken(): Promise<void> {

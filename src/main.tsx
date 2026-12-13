@@ -3,6 +3,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { PASSWORD_RECOVERY_KEY } from "./lib/passwordRecovery";
 import { startAppUpdates } from "./lib/appUpdates";
+import { startNotificationOpens } from "./lib/notificationOpen";
 import { startKeyboardWatch } from "./hooks/useKeyboardVisibility";
 
 // CRITICAL: Handle OAuth tokens BEFORE React renders
@@ -49,6 +50,9 @@ if (window.location.hash.includes('type=recovery')) {
 if ('caches' in window) {
   caches.delete('supabase-cache').catch(() => {});
 }
+
+// A tapped notification: go to the screen it belongs to.
+startNotificationOpens();
 
 const rootElement = document.getElementById("root")!;
 createRoot(rootElement).render(<App />);

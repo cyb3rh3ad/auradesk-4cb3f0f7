@@ -4,10 +4,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase-config';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
-import { displayFileName, storedFileName, uploadProblem, STORAGE_LIMIT_GB } from '@/lib/fileNames';
+import { displayFileName, storedFileName, uploadProblem } from '@/lib/fileNames';
+import { fetchStorageUsage, storageUsageKey, useStorageUsage, type StorageUsage } from '@/hooks/useStorage';
+
+export type { StorageUsage };
 
 const BUCKET = 'user-files';
-const GB = 1024 * 1024 * 1024;
 /** Above this size a download streams straight to disk instead of through memory. */
 const DIRECT_DOWNLOAD_BYTES = 100 * 1024 * 1024;
 
@@ -19,11 +21,6 @@ export interface FileItem {
   name: string;
   size: number;
   created_at: string;
-}
-
-export interface StorageUsage {
-  usedBytes: number;
-  limitBytes: number;
 }
 
 export interface UploadState {
@@ -89,24 +86,12 @@ export const useFiles = () => {
     },
   });
 
-  const usageQuery = useQuery({
-    queryKey: ['storage-usage', userId],
-    enabled: !!userId,
-    queryFn: async (): Promise<StorageUsage> => {
-      const [{ data: used, error }, { data: sub }] = await Promise.all([
-        supabase.rpc('refresh_my_storage_usage'),
-        supabase.from('user_subscriptions').select('plan').eq('user_id', userId!).maybeSingle(),
-      ]);
-      if (error) throw error;
-      const limitGB = STORAGE_LIMIT_GB[sub?.plan || 'free'] ?? STORAGE_LIMIT_GB.free;
-      return { usedBytes: Number(used) || 0, limitBytes: limitGB * GB };
-    },
-  });
+  const usageQuery = useStorageUsage(userId);
 
   const refresh = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['files', userId] }),
-      queryClient.invalidateQueries({ queryKey: ['storage-usage', userId] }),
+      queryClient.invalidateQueries({ queryKey: storageUsageKey(userId) }),
     ]);
   }, [queryClient, userId]);
 
@@ -131,7 +116,14 @@ export const useFiles = () => {
   const uploadFiles = async (picked: File[]) => {
     if (!userId || picked.length === 0 || upload) return;
     cancelledRef.current = false;
-    const usage = usageQuery.data ?? { usedBytes: 0, limitBytes: STORAGE_LIMIT_GB.free * GB };
+    // The same numbers the upload rule uses; read them now if the page has not yet.
+    let usage: StorageUsage;
+    try {
+      usage = usageQuery.data ?? (await fetchStorageUsage());
+    } catch {
+      toast({ title: 'Upload failed', description: 'Could not check your free space. Try again.', variant: 'destructive' });
+      return;
+    }
     let used = usage.usedBytes;
     let done = 0;
     const failed: string[] = [];

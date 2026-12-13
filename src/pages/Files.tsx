@@ -1,3 +1,4 @@
+import { formatAllowance } from '@/lib/plans';
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useFiles, FileItem } from '@/hooks/useFiles';
 import { Button } from '@/components/ui/button';
@@ -207,7 +208,7 @@ const Files = () => {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> Storage</span>
-          <span>{formatFileSize(usedBytes)}{storageUsage ? ` of ${formatFileSize(storageUsage.limitBytes)}` : ''}</span>
+          <span>{formatFileSize(usedBytes)}{storageUsage ? ` of ${formatAllowance(storageUsage.limitBytes)}` : ''}</span>
         </div>
         <Progress value={storagePercentage} className="h-1.5" />
       </div>

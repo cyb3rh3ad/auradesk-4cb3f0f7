@@ -1575,6 +1575,22 @@ export type Database = {
           username: string
         }[]
       }
+      my_storage_allowance: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          limit_bytes: number
+          plan: string
+          used_bytes: number
+        }[]
+      }
+      plan_storage_allowances: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          plan: string
+          storage_bytes: number
+        }[]
+      }
+      plan_storage_bytes: { Args: { _plan: string }; Returns: number }
       refresh_my_storage_usage: {
         Args: Record<PropertyKey, never>
         Returns: number

@@ -2,7 +2,6 @@
 // address, so the real name is stored in a reversible plain form and shown decoded.
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024; // the platform's largest single file
-export const STORAGE_LIMIT_GB: Record<string, number> = { free: 100, advanced: 1024, professional: 10240 };
 
 const SAFE = /[A-Za-z0-9._ ()-]/;
 const MAX_STORED_NAME = 400;

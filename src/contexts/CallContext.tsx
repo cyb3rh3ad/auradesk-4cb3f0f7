@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -10,11 +11,13 @@ import {
   RING_INTERVAL_MS,
   MAX_RINGS,
   INVITE_STALE_MS,
+  ANSWER_WAIT_MS,
   callUserTopic,
   shouldEndForEveryone,
   teamCallKey,
   callRoomName,
 } from '@/lib/callSignals';
+import { ANSWER_PARAM } from '@/lib/notificationRoutes';
 import { prefetchCallToken, callParticipantName } from '@/lib/callConnection';
 import { CallOutcome, callOutcome, callSeconds, encodeCallLog } from '@/lib/callLog';
 
@@ -411,6 +414,39 @@ export const CallProvider = ({ children }: { children: React.ReactNode }) => {
     });
     setIncomingCall(null);
   }, [user, sendSignal, setActiveCall, setIncomingCall]);
+
+  // "Answer" on a notification: join that call if it is ringing or rings shortly, otherwise say so.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const answerParam = searchParams.get(ANSWER_PARAM);
+  const [answerRequest, setAnswerRequest] = useState<{ key: string; until: number } | null>(null);
+
+  useEffect(() => {
+    if (!answerParam) return;
+    setAnswerRequest({ key: answerParam, until: Date.now() + ANSWER_WAIT_MS });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete(ANSWER_PARAM);
+      return next;
+    }, { replace: true });
+  }, [answerParam, setSearchParams]);
+
+  useEffect(() => {
+    if (!answerRequest) return;
+    if (activeCall) {
+      setAnswerRequest(null);
+      return;
+    }
+    if (incomingCall?.conversationId === answerRequest.key) {
+      setAnswerRequest(null);
+      handleAcceptCall();
+      return;
+    }
+    const timer = setTimeout(() => {
+      setAnswerRequest(null);
+      toast({ title: 'That call has ended', description: 'It stopped ringing before the app opened, so there was nothing to join.' });
+    }, Math.max(0, answerRequest.until - Date.now()));
+    return () => clearTimeout(timer);
+  }, [answerRequest, incomingCall?.conversationId, activeCall, handleAcceptCall, toast]);
 
   const handleDeclineCall = useCallback(() => {
     const call = incomingRef.current;

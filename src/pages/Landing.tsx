@@ -32,6 +32,8 @@ import { AppPreview } from "@/components/landing/AppPreview";
 import { UserGuideDownload } from "@/components/landing/UserGuideDownload";
 import { AuroraLogo, AuroraLogoHero } from "@/components/icons/AuroraLogo";
 import { cn } from "@/lib/utils";
+import { usePlanStorage } from "@/hooks/useStorage";
+import { AI_ACTION_HELP, aiAllowanceLabel, storageLabel, type Plan } from "@/lib/plans";
 
 const WINDOWS_DOWNLOAD = "https://github.com/cyb3rh3ad/auradesk-4cb3f0f7/releases/latest/download/AuraDesk-Setup.exe";
 const CONTACT_EMAIL = "info.auradesk@gmail.com";
@@ -83,10 +85,10 @@ const comparisonPoints: { feature: string; auradesk: boolean | string; teams: bo
   { feature: "Free tier", auradesk: "Generous", teams: "Limited", slack: "Limited" },
 ];
 
-const plans = [
-  { name: "Free", price: "€0", desc: "For small teams getting started", features: ["Chat & voice channels", "45-min meetings", "100GB file storage", "15 AI messages/week"], cta: "Get Started Free" },
-  { name: "Advanced", price: "€5", desc: "For teams that need more", features: ["90-min meetings", "1TB file storage", "20 AI messages/week", "Priority support"], cta: "Start Trial", popular: true },
-  { name: "Professional", price: "€12", desc: "For power users", features: ["Unlimited meetings", "10TB file storage", "Unlimited AI", "Everything included"], cta: "Start Trial" },
+const planCards = (storage: Record<Plan, number>) => [
+  { name: "Free", price: "€0", desc: "For small teams getting started", features: ["Chat & voice channels", "45-min meetings", storageLabel(storage.free), aiAllowanceLabel("free")], cta: "Get Started Free", popular: false },
+  { name: "Advanced", price: "€5", desc: "For teams that need more", features: ["90-min meetings", storageLabel(storage.advanced), aiAllowanceLabel("advanced"), "Priority support"], cta: "Start Trial", popular: true },
+  { name: "Professional", price: "€12", desc: "For power users", features: ["Unlimited meetings", storageLabel(storage.professional), aiAllowanceLabel("professional"), "Everything included"], cta: "Start Trial", popular: false },
 ];
 
 const testimonials = [
@@ -147,6 +149,7 @@ const CompareCell = ({ value, ours }: { value: boolean | string; ours?: boolean 
 
 const Landing = () => {
   const navigate = useNavigate();
+  const plans = planCards(usePlanStorage());
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const [install, setInstall] = useState<"ios" | "android" | null>(null);
@@ -411,6 +414,7 @@ const Landing = () => {
               </Reveal>
             ))}
           </div>
+          <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-muted-foreground">{AI_ACTION_HELP}</p>
         </div>
       </section>
 

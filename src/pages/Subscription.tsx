@@ -11,6 +11,10 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { usePromoCode } from "@/hooks/usePromoCode";
 import { Check, Crown, Sparkles, Zap, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
+import { usePlanStorage, useStorageUsage } from "@/hooks/useStorage";
+import { AI_ACTION_HELP, aiAllowanceLabel, formatAllowance, storageLabel } from "@/lib/plans";
+import { formatFileSize } from "@/lib/fileNames";
 
 const Subscription = () => {
   const { 
@@ -23,6 +27,10 @@ const Subscription = () => {
     tiers,
     checkSubscription
   } = useSubscription();
+
+  const { user } = useAuth();
+  const planStorage = usePlanStorage();
+  const { data: storageUsage } = useStorageUsage(user?.id);
 
   const { validating, validPromoCode, validatePromoCode, clearPromoCode } = usePromoCode();
   const [promoCodeInput, setPromoCodeInput] = useState('');
@@ -47,9 +55,9 @@ const Subscription = () => {
       description: "Perfect for getting started",
       features: [
         "2 AI language models",
-        "30 AI tokens per week",
+        aiAllowanceLabel("free"),
         "45-minute meetings",
-        "100GB file storage",
+        storageLabel(planStorage.free),
         "Basic support"
       ],
       icon: Sparkles,
@@ -64,10 +72,10 @@ const Subscription = () => {
       description: "For growing teams",
       features: [
         "5 AI language models",
-        "50 AI tokens per week",
+        aiAllowanceLabel("advanced"),
         "Local AI execution",
         "90-minute meetings",
-        "1TB file storage",
+        storageLabel(planStorage.advanced),
         "Priority support"
       ],
       icon: Zap,
@@ -83,11 +91,11 @@ const Subscription = () => {
       description: "For power users",
       features: [
         "9 AI language models",
-        "Unlimited AI tokens",
+        aiAllowanceLabel("professional"),
         "Local AI execution",
         "Image generation",
         "Unlimited meetings",
-        "10TB file storage",
+        storageLabel(planStorage.professional),
         "24/7 premium support"
       ],
       icon: Crown,
@@ -207,8 +215,10 @@ const Subscription = () => {
                 <p className="text-sm font-medium">Your current limits:</p>
                   <ul className="text-sm text-muted-foreground space-y-1">
                     <li>• Meetings: {limits.meetingDuration === 0 ? 'Unlimited' : `${limits.meetingDuration} minutes`}</li>
-                    <li>• AI Tokens: {limits.weeklyTokens === 0 ? 'Unlimited' : `${limits.weeklyTokens} per week`}</li>
-                    <li>• Storage: {limits.fileStorageGB === 0 ? 'Unlimited' : limits.fileStorageGB >= 1024 ? `${limits.fileStorageGB / 1024}TB` : `${limits.fileStorageGB}GB`}</li>
+                    <li>• AI: {aiAllowanceLabel(plan)}</li>
+                    <li>• Storage: {storageUsage
+                      ? `${formatFileSize(storageUsage.usedBytes)} of ${formatAllowance(storageUsage.limitBytes)} used`
+                      : formatAllowance(planStorage[plan])}</li>
                   </ul>
               </div>
             </CardContent>
@@ -343,6 +353,7 @@ const Subscription = () => {
             );
           })}
         </div>
+        <p className="text-center text-sm text-muted-foreground">{AI_ACTION_HELP}</p>
       </div>
     </div>
   );

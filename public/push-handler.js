@@ -32,8 +32,10 @@ self.addEventListener("push", function (event) {
     options.silent = false;
     options.urgency = "high";
     options.actions = [
-      { action: "accept", title: "✅ Answer" },
-      { action: "decline", title: "❌ Decline" },
+      // "Answer" opens the app and joins the call if it is still ringing.
+      // "Ignore" only closes this notice; the caller is not told.
+      { action: "accept", title: "Answer" },
+      { action: "decline", title: "Ignore" },
     ];
   } else if (data.data?.type === "message") {
     // ── NEW MESSAGE ──
@@ -57,43 +59,27 @@ self.addEventListener("notificationclick", function (event) {
 
   console.log("[SW] Notification click, action:", action, "data:", JSON.stringify(data));
 
-  // Decline = just close
-  if (action === "decline") {
-    event.notification.close();
-    return;
-  }
-
+  // Ignore = just close this notice
   event.notification.close();
+  if (action === "decline") return;
 
-  let url = "/";
-
-  if (data.type === "call" && data.conversationId) {
-    // Accept or tap → open chat with incoming call flag
-    url = "/chat?conversation=" + data.conversationId + "&incoming_call=true";
-  } else if (data.type === "message" && data.conversationId) {
-    url = "/chat?conversation=" + data.conversationId;
-  } else if (data.type === "meeting" && data.meetingId) {
-    url = "/meetings?room=" + data.meetingId;
-  } else if (data.type === "team") {
-    url = "/teams";
-  } else {
-    url = "/dashboard";
-  }
+  // The app decides which screen this belongs to (src/lib/notificationRoutes.ts),
+  // so browser and phone notifications always open the same place.
+  const payload = { data: data, action: action || null };
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (clientList) {
-      // Try to focus an existing window
+      // An open app is told what was tapped and brought to the front
       for (var i = 0; i < clientList.length; i++) {
         var client = clientList[i];
         if ("focus" in client) {
-          client.focus();
-          client.navigate(url);
-          return;
+          client.postMessage({ type: "notification-open", data: payload.data, action: payload.action });
+          return client.focus();
         }
       }
-      // Open new window if none exist
+      // A closed app is opened with the same information in its address
       if (clients.openWindow) {
-        return clients.openWindow(url);
+        return clients.openWindow("/#/open?n=" + encodeURIComponent(JSON.stringify(payload)));
       }
     })
   );

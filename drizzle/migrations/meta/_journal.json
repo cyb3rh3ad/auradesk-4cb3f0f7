@@ -92,6 +92,13 @@
       "when": 1796991569156,
       "tag": "0012_fix_meeting_participant_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797139836372,
+      "tag": "0013_one_storage_allowance",
+      "breakpoints": true
     }
   ]
 }

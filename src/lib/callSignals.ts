@@ -30,6 +30,8 @@ export const RING_INTERVAL_MS = 3000;
 export const MAX_RINGS = 12;
 /** An incoming call disappears when no ring has arrived for this long. */
 export const INVITE_STALE_MS = RING_INTERVAL_MS * 3;
+/** After "Answer" on a notification, the app waits this long for the call to ring before saying it has ended. */
+export const ANSWER_WAIT_MS = RING_INTERVAL_MS * 3;
 
 export const callUserTopic = (userId: string) => `call-user:${userId}`;
 

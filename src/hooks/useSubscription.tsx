@@ -14,25 +14,17 @@ interface SubscriptionStatus {
 
 interface PlanLimits {
   meetingDuration: number; // in minutes, 0 = unlimited
-  weeklyTokens: number; // 0 = unlimited
-  fileStorageGB: number; // 0 = unlimited
 }
 
 const PLAN_LIMITS: Record<SubscriptionPlan, PlanLimits> = {
   free: {
     meetingDuration: 45,
-    weeklyTokens: 15,
-    fileStorageGB: 100,
   },
   advanced: {
     meetingDuration: 90,
-    weeklyTokens: 20,
-    fileStorageGB: 1024, // 1TB
   },
   professional: {
     meetingDuration: 0, // unlimited
-    weeklyTokens: 0, // unlimited
-    fileStorageGB: 10240, // 10TB
   },
 };
 
@@ -126,19 +118,12 @@ export const useSubscription = () => {
     return limits.meetingDuration === 0 || duration <= limits.meetingDuration;
   };
 
-  const canUploadFile = (sizeInBytes: number): boolean => {
-    const limits = getPlanLimits();
-    const sizeInGB = sizeInBytes / (1024 * 1024 * 1024);
-    return limits.fileStorageGB === 0 || sizeInGB <= limits.fileStorageGB;
-  };
-
   return {
     ...status,
     limits: getPlanLimits(),
     checkSubscription,
     openCustomerPortal,
     canCreateMeeting,
-    canUploadFile,
     tiers: SUBSCRIPTION_TIERS,
   };
 };
