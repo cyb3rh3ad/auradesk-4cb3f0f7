@@ -12,14 +12,48 @@ import {
   StartAudio,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { RoomEvent, Track, DisconnectReason, VideoPresets, ScreenSharePresets, ConnectionState, type RoomOptions } from 'livekit-client';
+import {
+  RoomEvent,
+  Track,
+  DisconnectReason,
+  ScreenSharePresets,
+  ConnectionState,
+  ParticipantEvent,
+  VideoQuality,
+  type ConnectionQuality,
+  type LocalVideoTrack,
+  type RoomOptions,
+  type TrackPublishOptions,
+  type VideoCaptureOptions,
+} from 'livekit-client';
+import {
+  VIDEO_QUALITY_CHOICES,
+  autoSendLevel,
+  loadVideoQuality,
+  saveVideoQuality,
+  sendLevelNote,
+  videoQualityHint,
+  videoQualityLabel,
+  videoSettings,
+  type SendLevel,
+  type VideoQualityChoice,
+} from '@/lib/videoQuality';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { takeCallToken } from '@/lib/callConnection';
 import { callGrid, CALL_TILE_GAP } from '@/lib/callGrid';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCallPeople } from '@/hooks/useCallPeople';
 import { callPerson, callInitials } from '@/lib/callPeople';
-import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff, MonitorUp, MonitorOff, Maximize2, SwitchCamera, Camera } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Loader2, Video, VideoOff, RefreshCw, WifiOff, MonitorUp, MonitorOff, Maximize2, SwitchCamera, Camera, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { canShareScreen as deviceCanShareScreen, isHandheld, thisDevice } from '@/lib/screenShare';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
@@ -47,8 +81,25 @@ const MAX_AUTO_REJOINS = 3;
 
 // Tuned for low delay on weak connections: quality adapts per viewer, silence is not sent,
 // and audio carries redundancy so short packet loss does not cut words.
-const ROOM_OPTIONS: RoomOptions = {
-  adaptiveStream: true,
+const cameraCapture = (choice: VideoQualityChoice, facingMode?: 'user' | 'environment'): VideoCaptureOptions => {
+  const { width, height, maxFramerate } = videoSettings(choice);
+  return { resolution: { width, height, frameRate: maxFramerate }, ...(facingMode ? { facingMode } : {}) };
+};
+
+const cameraPublish = (choice: VideoQualityChoice): TrackPublishOptions => {
+  const { maxBitrate, maxFramerate } = videoSettings(choice);
+  return { simulcast: true, videoCodec: 'vp8', videoEncoding: { maxBitrate, maxFramerate } };
+};
+
+const SEND_LEVELS: Record<SendLevel, VideoQuality> = {
+  high: VideoQuality.HIGH,
+  medium: VideoQuality.MEDIUM,
+  low: VideoQuality.LOW,
+};
+
+// Received pictures are asked for at the screen's real sharpness, so they are not blurry on phones and sharp displays.
+const roomOptions = (choice: VideoQualityChoice): RoomOptions => ({
+  adaptiveStream: { pixelDensity: 'screen' },
   dynacast: true,
   disconnectOnPageLeave: true,
   audioCaptureDefaults: {
@@ -56,16 +107,13 @@ const ROOM_OPTIONS: RoomOptions = {
     noiseSuppression: true,
     autoGainControl: true,
   },
-  videoCaptureDefaults: {
-    resolution: VideoPresets.h720.resolution,
-  },
+  videoCaptureDefaults: cameraCapture(choice),
   publishDefaults: {
     dtx: true,
     red: true,
-    simulcast: true,
-    videoCodec: 'vp8',
+    ...cameraPublish(choice),
   },
-};
+});
 
 export function LiveKitCallRoom({
   roomName,
@@ -87,6 +135,8 @@ export function LiveKitCallRoom({
   const [deviceProblem, setDeviceProblem] = useState<string | null>(null);
   // Each connection attempt gets its own room instance.
   const [session, setSession] = useState(0);
+  // The room is set up once with the quality this device last used; changes during the call are applied to the camera directly.
+  const [options] = useState(() => roomOptions(loadVideoQuality()));
   const fetchedRef = useRef(false);
   const mountedRef = useRef(true);
   const connectedRef = useRef(false);
@@ -265,7 +315,7 @@ export function LiveKitCallRoom({
       onDisconnected={handleDisconnected}
       onError={handleRoomError}
       onMediaDeviceFailure={handleDeviceFailure}
-      options={ROOM_OPTIONS}
+      options={options}
       className={cn("h-full", className)}
       style={{
         background: 'hsl(var(--background))',
@@ -373,9 +423,74 @@ function CallUI({
 
   const handleToggleCamera = async () => {
     try {
-      await localParticipant.setCameraEnabled(isCameraOff, isCameraOff ? { facingMode: facing } : undefined);
+      if (isCameraOff) await localParticipant.setCameraEnabled(true, cameraCapture(qualityRef.current, facing), cameraPublish(qualityRef.current));
+      else await localParticipant.setCameraEnabled(false);
     } catch (err) {
       console.error('[Call] Failed to toggle camera:', err);
+    }
+  };
+
+  // Picture quality this person sends: a fixed choice, or Auto, which follows the connection.
+  const [quality, setQuality] = useState<VideoQualityChoice>(() => loadVideoQuality());
+  const qualityRef = useRef(quality);
+  const [sendLevel, setSendLevel] = useState<SendLevel>('high');
+  const [changingQuality, setChangingQuality] = useState(false);
+
+  const applySendLevel = useCallback(
+    (choice: VideoQualityChoice, connection: ConnectionQuality | undefined) => {
+      const level = choice === 'auto' ? autoSendLevel(connection) : 'high';
+      setSendLevel(level);
+      const track = localParticipant?.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
+      try {
+        track?.setPublishingQuality(SEND_LEVELS[level]);
+      } catch (err) {
+        console.warn('[Call] Could not adjust the picture:', err);
+      }
+    },
+    [localParticipant],
+  );
+
+  // Auto: step the picture down when the connection weakens and back up when it recovers.
+  useEffect(() => {
+    if (!localParticipant) return;
+    const onQuality = (connection: ConnectionQuality) => applySendLevel(qualityRef.current, connection);
+    const onPublished = () => applySendLevel(qualityRef.current, localParticipant.connectionQuality);
+    localParticipant.on(ParticipantEvent.ConnectionQualityChanged, onQuality);
+    localParticipant.on(ParticipantEvent.LocalTrackPublished, onPublished);
+    onPublished();
+    return () => {
+      localParticipant.off(ParticipantEvent.ConnectionQualityChanged, onQuality);
+      localParticipant.off(ParticipantEvent.LocalTrackPublished, onPublished);
+    };
+  }, [localParticipant, applySendLevel]);
+
+  const handleQualityChange = async (value: string) => {
+    const choice = value as VideoQualityChoice;
+    if (choice === qualityRef.current) return;
+    const previous = qualityRef.current;
+    qualityRef.current = choice;
+    setQuality(choice);
+    saveVideoQuality(choice);
+    const running = localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+    // With the camera off there is nothing to change yet; the next time it turns on it uses the new choice.
+    if (!running || !localParticipant.isCameraEnabled) {
+      if (running) await localParticipant.unpublishTrack(running, true).catch(() => {});
+      return;
+    }
+    // A camera that only differs in how much Auto may lower it needs no restart.
+    const same = JSON.stringify(videoSettings(previous)) === JSON.stringify(videoSettings(choice));
+    setChangingQuality(true);
+    try {
+      if (!same) {
+        await localParticipant.unpublishTrack(running, true);
+        await localParticipant.setCameraEnabled(true, cameraCapture(choice, facing), cameraPublish(choice));
+      }
+      applySendLevel(choice, localParticipant.connectionQuality);
+    } catch (err) {
+      console.error('[Call] Could not change the video quality:', err);
+      setShareProblem("The video quality couldn't be changed. Turn your camera off and on again.");
+    } finally {
+      setChangingQuality(false);
     }
   };
 
@@ -391,7 +506,7 @@ function CallUI({
       try {
         const running = localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack;
         if (running && localParticipant.isCameraEnabled) await running.restartTrack({ facingMode: side });
-        else await localParticipant.setCameraEnabled(true, { facingMode: side, resolution: VideoPresets.h720.resolution });
+        else await localParticipant.setCameraEnabled(true, cameraCapture(qualityRef.current, side), cameraPublish(qualityRef.current));
         setFacing(side);
       } catch (err) {
         console.error('[Call] Camera could not be shown:', err);
@@ -742,6 +857,42 @@ function CallUI({
           >
             {isSharingScreen ? <MonitorOff className={isCompact ? "w-4 h-4" : "w-5 h-5"} /> : <MonitorUp className={isCompact ? "w-4 h-4" : "w-5 h-5"} />}
           </Button>
+        )}
+
+        {pipMode !== 'mini' && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Video quality"
+                disabled={changingQuality}
+                className={cn("rounded-full bg-card/80 text-foreground border-border/30 hover:bg-card", isCompact ? "h-10 w-10" : "h-14 w-14")}
+              >
+                {changingQuality ? (
+                  <Loader2 className={cn("animate-spin", isCompact ? "w-4 h-4" : "w-5 h-5")} />
+                ) : (
+                  <SlidersHorizontal className={isCompact ? "w-4 h-4" : "w-5 h-5"} />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="center" className="w-64">
+              <DropdownMenuLabel>Video quality you send</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup value={quality} onValueChange={handleQualityChange}>
+                {VIDEO_QUALITY_CHOICES.map((choice) => (
+                  <DropdownMenuRadioItem key={choice} value={choice} className="min-h-11 items-start py-2">
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium">{videoQualityLabel(choice)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {choice === 'auto' && quality === 'auto' && !isCameraOff ? sendLevelNote(sendLevel) : videoQualityHint(choice)}
+                      </span>
+                    </span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         <Button
